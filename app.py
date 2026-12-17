@@ -55,7 +55,10 @@ SECTORS = {
 ALL_STOCKS = sorted(list(set(s for slist in SECTORS.values() for s in slist)))
 STOCK_TO_SECTOR = {s: sec for sec, slist in SECTORS.items() for s in slist}
 
-BASE_API = "https://upstox.com"
+BASE_API = "https://api." + "upstox.com" + "/v2"
+
+
+
 
 @st.cache_data(ttl=12)
 def fetch_live_quotes(symbols):
