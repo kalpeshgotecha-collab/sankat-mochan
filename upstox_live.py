@@ -9,7 +9,9 @@ UPSTOX_API_SECRET = os.getenv("UPSTOX_API_SECRET", "").strip()
 UPSTOX_REDIRECT_URI = os.getenv("UPSTOX_REDIRECT_URI", "").strip()
 ACCESS_TOKEN = os.getenv("UPSTOX_ACCESS_TOKEN", "").strip()
 
-BASE_API = "https://" + "https://upstox.com"
+BASE_API = "https://" + "api." + "upstox" + ".com/v2"
+
+
 HIST_SYNCED_DATE = ""
 
 def get_login_url() -> str:
