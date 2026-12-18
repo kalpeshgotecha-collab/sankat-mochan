@@ -35,7 +35,7 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
-@app.get("/ping")
+@app.api_route("/ping", methods=["GET", "HEAD"])
 async def ping():
     return JSONResponse({"status": "awake", "service": "Sankat Mochan"})
 
