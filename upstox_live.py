@@ -9,17 +9,18 @@ UPSTOX_API_SECRET = os.getenv("UPSTOX_API_SECRET", "").strip()
 UPSTOX_REDIRECT_URI = os.getenv("UPSTOX_REDIRECT_URI", "").strip()
 ACCESS_TOKEN = os.getenv("UPSTOX_ACCESS_TOKEN", "").strip()
 
+BASE_API = "https://" + "https://upstox.com"
 HIST_SYNCED_DATE = ""
 
 def get_login_url() -> str:
     return (
-        f"https://upstox.com"
+        f"{BASE_API}/login/authorization/dialog"
         f"?response_type=code&client_id={UPSTOX_API_KEY}&redirect_uri={UPSTOX_REDIRECT_URI}"
     )
 
 async def exchange_code_for_token(code: str) -> str:
     global ACCESS_TOKEN, HIST_SYNCED_DATE
-    url = "https://upstox.com"
+    url = f"{BASE_API}/login/authorization/token"
     payload = {
         "code": code,
         "client_id": UPSTOX_API_KEY,
@@ -49,7 +50,7 @@ async def sync_10d_history(engine):
         for sym, s in list(engine.stocks.items()):
             try:
                 inst_key = f"NSE_EQ%7C{sym}"
-                url = f"https://upstox.com{inst_key}/day/{today_str}/{from_date}"
+                url = f"{BASE_API}/historical-candle/{inst_key}/day/{today_str}/{from_date}"
                 resp = await client.get(url, headers=headers)
                 if resp.status_code == 200:
                     candles = resp.json().get("data", {}).get("candles", [])
@@ -82,7 +83,7 @@ async def sync_live_quotes(engine) -> bool:
             for i in range(0, len(all_syms), 80):
                 batch = all_syms[i:i + 80]
                 keys = ",".join([f"NSE_EQ|{s}" for s in batch])
-                url = f"https://upstox.com{keys}"
+                url = f"{BASE_API}/market-quote/quotes?instrument_key={keys}"
                 resp = await client.get(url, headers=headers)
                 if resp.status_code != 200:
                     continue
