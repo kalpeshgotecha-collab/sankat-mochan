@@ -1,5 +1,7 @@
+import os
 import json
 import asyncio
+import urllib.request
 from typing import List
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, RedirectResponse
@@ -33,10 +35,14 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
+@app.get("/ping")
+async def ping():
+    return JSONResponse({"status": "awake", "service": "Sankat Mochan"})
+
 @app.get("/auth/login")
 async def login():
     if not upstox_live.UPSTOX_API_KEY or not upstox_live.UPSTOX_REDIRECT_URI:
-        return JSONResponse({"error": "Hugging Face Secrets માં UPSTOX_API_KEY અને UPSTOX_REDIRECT_URI ઉમેરો."}, status_code=400)
+        return JSONResponse({"error": "Render Environment માં UPSTOX_API_KEY અને UPSTOX_REDIRECT_URI ઉમેરો."}, status_code=400)
     return RedirectResponse(url=upstox_live.get_login_url())
 
 @app.get("/auth/callback")
@@ -63,9 +69,21 @@ async def market_loop():
             await manager.broadcast(json.dumps(engine.build_snapshot()))
         await asyncio.sleep(1.0 if live_ok else 0.5)
 
+async def keep_alive_loop():
+    await asyncio.sleep(30)
+    render_url = os.environ.get("RENDER_EXTERNAL_URL", "").rstrip("/")
+    while True:
+        if render_url:
+            try:
+                await asyncio.to_thread(urllib.request.urlopen, f"{render_url}/ping", timeout=10)
+            except Exception:
+                pass
+        await asyncio.sleep(300)
+
 @app.on_event("startup")
 async def startup_event():
     asyncio.create_task(market_loop())
+    asyncio.create_task(keep_alive_loop())
 
 @app.get("/", response_class=HTMLResponse)
 async def serve_dashboard():
