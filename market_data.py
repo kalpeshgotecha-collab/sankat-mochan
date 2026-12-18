@@ -1,0 +1,104 @@
+from typing import Dict, List
+
+SECTOR_STOCKS: Dict[str, List[str]] = {
+    "Consumer Durables": [
+        "DIXON", "TITAN", "HAVELLS", "VOLTAS", "CROMPTON",
+        "BLUESTARCO", "AMBER", "BATAINDIA", "KAJARIACER", "WHIRLPOOL",
+        "PGEL", "KALYANKJIL", "VMM"
+    ],
+    "Metal": [
+        "TATASTEEL", "HINDALCO", "JSWSTEEL", "VEDL", "NATIONALUM",
+        "SAIL", "JINDALSTEL", "NMDC", "APLAPOLLO", "HINDCOPPER", "HINDZINC"
+    ],
+    "Realty": [
+        "DLF", "GODREJPROP", "LODHA", "OBEROIRLTY",
+        "PRESTIGE", "PHOENIXLTD", "BRIGADE", "SOBHA", "NBCC"
+    ],
+    "Auto": [
+        "TVSMOTOR", "M&M", "TATAMOTORS", "MARUTI", "BAJAJ-AUTO",
+        "HEROMOTOCO", "EICHERMOT", "BHARATFORG", "ASHOKLEY",
+        "MOTHERSON", "BALKRISIND", "MRF", "APOLLOTYRE",
+        "EXIDEIND", "BOSCHLTD", "SONACOMS", "TIINDIA",
+        "ESCORTS", "HYUNDAI", "UNOMINDA"
+    ],
+    "Bank": [
+        "HDFCBANK", "ICICIBANK", "AXISBANK", "KOTAKBANK",
+        "INDUSINDBK", "FEDERALBNK", "IDFCFIRSTB", "BANDHANBNK",
+        "AUBANK", "RBLBANK", "CUB"
+    ],
+    "PSU Bank": [
+        "SBIN", "BANKBARODA", "PNB", "CANBK",
+        "UNIONBANK", "INDIANB", "BANKINDIA", "MAHABANK"
+    ],
+    "Fin Service": [
+        "BAJFINANCE", "BAJAJFINSV", "CHOLAFIN", "SHRIRAMFIN",
+        "MUTHOOTFIN", "SBILIFE", "HDFCLIFE", "ICICIPRULI",
+        "ICICIGI", "RECLTD", "PFC", "JIOFIN", "ABCAPITAL",
+        "LTF", "M&MFIN", "MANAPPURAM", "LICHSGFIN", "SBICARD",
+        "HDFCAMC", "BSE", "MCX", "CDSL", "ANGELONE",
+        "360ONE", "CAMS", "CANFINHOME", "KFINTECH", "MFSL",
+        "MOTILALOFS", "NAM-INDIA", "PEL", "PNBHOUSING"
+    ],
+    "IT": [
+        "INFY", "TCS", "HCLTECH", "WIPRO", "TECHM",
+        "LTIM", "COFORGE", "PERSISTENT", "MPHASIS", "KPITTECH",
+        "TATAELXSI", "OFSS", "LTTS", "CYIENT", "BSOFT",
+        "FSL", "INTELLECT", "TATATECH"
+    ],
+    "Pharma": [
+        "SUNPHARMA", "CIPLA", "DRREDDY", "DIVISLAB", "LUPIN",
+        "AUROPHARMA", "TORNTPHARM", "ALKEM", "BIOCON", "GLENMARK",
+        "LAURUSLABS", "ZYDUSLIFE", "APOLLOHOSP", "MAXHEALTH",
+        "FORTIS", "SYNGENE", "GRANULES", "IPCALAB",
+        "ABBOTINDIA", "LALPATHLAB", "METROPOLIS", "MANKIND"
+    ],
+    "FMCG": [
+        "ITC", "HINDUNILVR", "NESTLEIND", "BRITANNIA", "TATACONSUM",
+        "VBL", "GODREJCP", "DABUR", "MARICO", "COLPAL", "UBL",
+        "UNITDSPR", "DMART", "TRENT", "PAGEIND", "JUBLFOOD",
+        "PATANJALI", "GODFRYPHLP", "BALRAMCHIN"
+    ],
+    "Energy": [
+        "NTPC", "POWERGRID", "TATAPOWER", "ADANIGREEN", "ADANIENSOL",
+        "JSWENERGY", "NHPC", "SJVN", "CESC", "TORNTPOWER", "IEX", "IREDA",
+        "ADANIPOWER", "COALINDIA", "INOXWIND", "SUZLON", "PREMIERENE"
+    ],
+    "Oil & Gas": [
+        "RELIANCE", "ONGC", "BPCL", "IOC", "HINDPETRO", "GAIL",
+        "PETRONET", "IGL", "MGL", "ATGL", "GUJGASLTD", "OIL", "GSPL"
+    ],
+    "Infra": [
+        "LT", "ADANIPORTS", "ADANIENT", "HAL", "BEL", "MAZDOCK",
+        "BHEL", "ABB", "SIEMENS", "CGPOWER", "CUMMINSIND", "POLYCAB",
+        "KEI", "ASTRAL", "SUPREMEIND", "ULTRACEMCO", "AMBUJACEM",
+        "SHREECEM", "ACC", "GRASIM", "DALBHARAT", "JKCEMENT",
+        "IRCTC", "RVNL", "IRFC", "CONCOR", "INDHOTEL", "INDIGO", "GMRAIRPORT",
+        "BDL", "COCHINSHIP", "DATAPATTNS", "HONAUT", "INDIACEM",
+        "KAYNES", "RAMCOCEM", "SOLARINDS", "BHARTIARTL", "INDUSTOWER", "TATACOMM"
+    ],
+    "Media & Commodities": [
+        "ZEEL", "SUNTV", "PVRINOX", "NAUKRI", "ZOMATO", "PAYTM",
+        "POLICYBZR", "DELHIVERY", "PIDILITIND", "ASIANPAINT", "BERGEPAINT",
+        "SRF", "PIIND", "UPL", "DEEPAKNTR", "NAVINFLUOR",
+        "TATACHEM", "CHAMBLFERT", "COROMANDEL", "AARTIIND",
+        "ATUL", "GNFC", "INDIAMART", "NYKAA"
+    ]
+}
+
+BASE_PRICES: Dict[str, float] = {
+    "DIXON": 14210.0, "TITAN": 3480.0, "HAVELLS": 1695.0, "VOLTAS": 1740.0,
+    "CROMPTON": 412.0, "BLUESTARCO": 1980.0, "AMBER": 6420.0, "TATASTEEL": 148.4,
+    "HINDALCO": 645.0, "JSWSTEEL": 968.0, "VEDL": 456.0, "DLF": 842.0,
+    "TVSMOTOR": 2482.5, "M&M": 3120.4, "TATAMOTORS": 798.0, "MARUTI": 11450.0,
+    "HDFCBANK": 1765.0, "ICICIBANK": 1315.0, "AXISBANK": 1168.0, "SBIN": 864.3,
+    "BAJFINANCE": 6890.0, "INFY": 1915.0, "TCS": 4180.0, "COFORGE": 8650.0,
+    "HAL": 4215.0, "BEL": 312.0, "TRENT": 6980.0, "RELIANCE": 1295.0,
+    "SUNPHARMA": 1815.0, "NTPC": 368.0, "BHARTIARTL": 1640.0, "LT": 3680.0
+}
+
+INDEX_CONFIG = {
+    "NIFTY 50": {"key": "NSE_INDEX|Nifty 50", "base": 24850.40},
+    "BANK NIFTY": {"key": "NSE_INDEX|Nifty Bank", "base": 53420.80},
+    "FINNIFTY": {"key": "NSE_INDEX|Nifty Fin Service", "base": 24610.25},
+    "SENSEX": {"key": "BSE_INDEX|SENSEX", "base": 81740.60},
+}
