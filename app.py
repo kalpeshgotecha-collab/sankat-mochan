@@ -63,11 +63,9 @@ async def market_loop():
     while True:
         live_ok = await upstox_live.sync_live_quotes(engine)
         engine.upstox_connected = live_ok
-        if not live_ok:
-            engine.simulate_tick()
-        if manager.active:
+        if live_ok and manager.active:
             await manager.broadcast(json.dumps(engine.build_snapshot()))
-        await asyncio.sleep(1.0 if live_ok else 0.5)
+        await asyncio.sleep(2.0 if live_ok else 3.0)
 
 async def keep_alive_loop():
     await asyncio.sleep(30)
@@ -107,6 +105,7 @@ async def get_stock_chart(symbol: str):
     s = engine.stocks.get(symbol.upper())
     if not s:
         return JSONResponse({"error": "Not found"}, status_code=404)
+    await upstox_live.sync_stock_candles(engine, symbol.upper())
     return JSONResponse({
         "symbol": s["symbol"], "sector": s["sector"],
         "ltp": s["ltp"], "vwap": s["vwap"], "r_factor": s["r_factor"],
