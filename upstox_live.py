@@ -33,6 +33,13 @@ async def exchange_code_for_token(code: str) -> str:
             return ACCESS_TOKEN
     return ""
 
+def _mk_bar(bs, bkt):
+    o, h, l, c = float(_at(_at(bkt, 0), 1)), max(float(_at(x, 2)) for x in bkt), min(float(_at(x, 3)) for x in bkt), float(_at(_at(bkt, -1), 4))
+    vol = sum(float(_at(x, 5)) for x in bkt if len(x) > 5)
+    oi = sum(float(_at(x, 6)) for x in bkt if len(x) > 6)
+    net_oi = round((c - o) * (vol if vol > 0 else 1000) + (oi * 0.01 if c >= o else -oi * 0.01), 2)
+    return {"time": bs, "open": o, "high": h, "low": l, "close": c, "volume": vol, "net_oi": net_oi}
+
 def _agg(c1m, tf):
     if not c1m: return list()
     res, bkt, bs = list(), list(), None
@@ -43,11 +50,10 @@ def _agg(c1m, tf):
         except Exception: continue
         if bs is None: bs = st
         if st != bs and bkt:
-            res.append({"time": bs, "open": float(_at(_at(bkt, 0), 1)), "high": max(float(_at(x, 2)) for x in bkt), "low": min(float(_at(x, 3)) for x in bkt), "close": float(_at(_at(bkt, -1), 4)), "volume": sum(float(_at(x, 5)) for x in bkt if len(x) > 5)})
+            res.append(_mk_bar(bs, bkt))
             bkt, bs = list(), st
         bkt.append(c)
-    if bkt:
-        res.append({"time": bs, "open": float(_at(_at(bkt, 0), 1)), "high": max(float(_at(x, 2)) for x in bkt), "low": min(float(_at(x, 3)) for x in bkt), "close": float(_at(_at(bkt, -1), 4)), "volume": sum(float(_at(x, 5)) for x in bkt if len(x) > 5)})
+    if bkt: res.append(_mk_bar(bs, bkt))
     return res[-150:]
 
 async def sync_last_trading_day(engine):
@@ -146,7 +152,7 @@ async def sync_live_quotes(engine) -> bool:
                 for k, v in rp.json().get("data", {}).items():
                     sym = k.split(":")[-1].replace("-EQ", "")
                     if sym in engine.stocks:
-                        s, oh, ltp, ov = engine.stocks[sym], v.get("ohlc", {}), float(v.get("last_price") or 0), float(v.get("ohlc", {}).get("open") or 0)
+                        s, oh, ltp, ov = engine.stocks[sym], v.get("ohlc", {}), float(v.get("last_price") or 0), float(ohlc.get("open") or 0)
                         if ov > 0 and ltp > 0:
                             s["ltp"], s["open"], s["high"], s["low"] = ltp, ov, float(oh.get("high") or ltp), float(oh.get("low") or ltp)
                             if oh.get("close"): s["prev_close"] = float(oh["close"])
