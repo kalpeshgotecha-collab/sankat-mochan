@@ -39,7 +39,6 @@
   <main class="container">
     <div class="bento-grid">
 
-      <!-- Option Apex: Indices + Dual Speedometer Dials + Clean Chart + Bottom Net OI Bars -->
       <section id="sec-apex" class="card span-12">
         <div class="card-header">
           <span class="card-title">⚡ Option Apex — Indices, Gauges & Net OI Flow</span>
@@ -67,13 +66,25 @@
         </div>
 
         <div style="font-size:12px;font-weight:700;color:var(--accent);" id="chartIdxTitle">NIFTY 50 (3M)</div>
+
+        <div class="chart-toolbar" id="mainToolbar">
+          <div class="tool-group">
+            <button class="tool-btn active" onclick="setChartTool('mainIndexChart','cursor',this)">✛ Cursor</button>
+            <button class="tool-btn" onclick="setChartTool('mainIndexChart','trend',this)">📈 Trend</button>
+            <button class="tool-btn" onclick="setChartTool('mainIndexChart','hline',this)">➖ H-Line</button>
+            <button class="tool-btn" onclick="setChartTool('mainIndexChart','vline',this)">│ V-Line</button>
+            <button class="tool-btn" onclick="setChartTool('mainIndexChart','rect',this)">▭ Box</button>
+            <button class="tool-btn danger" onclick="clearChartDrawings('mainIndexChart')">🗑 Clear</button>
+          </div>
+          <span class="ohlc-readout" id="mainOhlcReadout">O: -- H: -- L: -- C: --</span>
+        </div>
+
         <canvas id="mainIndexChart" class="chart-box"></canvas>
 
         <div style="font-size:11px;font-weight:700;color:var(--muted);">Net OI / Option Flow (ΔPE OI − ΔCE OI)</div>
         <canvas id="mainOiBarChart" class="oi-bar-box"></canvas>
       </section>
 
-      <!-- Sectoral Scope & Drilldown -->
       <section id="sec-sectors" class="card span-6">
         <div class="card-header">
           <span class="card-title">🏛️ Sectoral Scope (BP Score)</span>
@@ -97,7 +108,6 @@
         </div>
       </section>
 
-      <!-- Intraday Boost -->
       <section id="sec-boost" class="card span-6">
         <div class="card-header">
           <span class="card-title">🚀 Intraday Boost (Momentum)</span>
@@ -113,7 +123,6 @@
         </div>
       </section>
 
-      <!-- Breakout Beacon -->
       <section id="sec-beacon" class="card span-6">
         <div class="card-header">
           <span class="card-title">🎯 Breakout Beacon (1D–10D+ & Major S/R)</span>
@@ -129,7 +138,6 @@
         </div>
       </section>
 
-      <!-- Market Pulse -->
       <section id="sec-pulse" class="card span-12">
         <div class="card-header">
           <span class="card-title">💓 Market Pulse Movers</span>
@@ -153,7 +161,6 @@
     </div>
   </main>
 
-  <!-- Stock Chart Popup Modal -->
   <div id="stockModal" class="modal-backdrop" onclick="if(event.target===this) closeStockModal()">
     <div class="modal-card">
       <div class="card-header">
@@ -164,6 +171,19 @@
           <button class="sub-btn" onclick="closeStockModal()">✕ Close</button>
         </div>
       </div>
+
+      <div class="chart-toolbar" id="modalToolbar">
+        <div class="tool-group">
+          <button class="tool-btn active" onclick="setChartTool('stockModalChart','cursor',this)">✛ Cursor</button>
+          <button class="tool-btn" onclick="setChartTool('stockModalChart','trend',this)">📈 Trend</button>
+          <button class="tool-btn" onclick="setChartTool('stockModalChart','hline',this)">➖ H-Line</button>
+          <button class="tool-btn" onclick="setChartTool('stockModalChart','vline',this)">│ V-Line</button>
+          <button class="tool-btn" onclick="setChartTool('stockModalChart','rect',this)">▭ Box</button>
+          <button class="tool-btn danger" onclick="clearChartDrawings('stockModalChart')">🗑 Clear</button>
+        </div>
+        <span class="ohlc-readout" id="modalOhlcReadout">O: -- H: -- L: -- C: --</span>
+      </div>
+
       <canvas id="stockModalChart" class="chart-box"></canvas>
     </div>
   </div>
