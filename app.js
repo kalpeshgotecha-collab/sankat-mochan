@@ -14,6 +14,18 @@ function toggleTheme() {
   if (latestData) renderAll();
 }
 
+function setChartTool(canvasId, toolName, btn) {
+  const barId = canvasId === "mainIndexChart" ? "mainToolbar" : "modalToolbar";
+  const bar = document.getElementById(barId);
+  if (bar) bar.querySelectorAll(".tool-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+  if (window.SankatCharts) window.SankatCharts.setTool(canvasId, toolName);
+}
+
+function clearChartDrawings(canvasId) {
+  if (window.SankatCharts) window.SankatCharts.clearDrawings(canvasId);
+}
+
 async function checkAuthStatus() {
   try {
     const res = await fetch("/api/auth/status");
@@ -33,7 +45,6 @@ async function checkAuthStatus() {
 function switchTab(tab) {
   document.querySelectorAll(".nav-tab, .m-tab").forEach(b => b.classList.remove("active"));
   document.querySelectorAll(`[data-tab="${tab}"]`).forEach(b => b.classList.add("active"));
-
   const map = {
     all: ["sec-apex", "sec-sectors", "sec-drill", "sec-boost", "sec-beacon", "sec-pulse"],
     apex: ["sec-apex"],
@@ -69,13 +80,16 @@ function setIndexTf(tf, btn) {
   if (latestData) renderApex(latestData);
 }
 
+function sortByRFactor(arr) {
+  return [...(arr || [])].sort((a, b) => (b.r_factor || 0) - (a.r_factor || 0));
+}
+
 function renderAll() {
   if (!latestData) return;
   const d = latestData;
   document.getElementById("liveTime").textContent = d.time || "--:--:--";
   document.getElementById("advCount").textContent = `▲ ${d.advances}`;
   document.getElementById("decCount").textContent = `▼ ${d.declines} (${d.total_fno} F&O)`;
-
   document.getElementById("idxCards").innerHTML = Object.values(d.indices).map(idx => {
     const cls = idx.chg_pct >= 0 ? "g-txt" : "r-txt";
     const sign = idx.chg_pct >= 0 ? "+" : "";
@@ -86,7 +100,6 @@ function renderAll() {
       <div class="idx-meta"><span class="${cls}">${sign}${idx.chg_pct}%</span><span>${idx.sentiment_badge} (${idx.sentiment})</span></div>
     </div>`;
   }).join("");
-
   renderApex(d);
   renderSectors(d);
   renderBoost(d);
@@ -97,18 +110,14 @@ function renderAll() {
 function renderApex(d) {
   const idx = d.indices[selectedIndex] || Object.values(d.indices)[0];
   if (!idx) return;
-
   document.getElementById("pcrVal").textContent = idx.pcr.toFixed(2);
   document.getElementById("pcrLbl").textContent = idx.pcr_label;
   document.getElementById("pcrLbl").className = `gauge-lbl ${idx.pcr >= 1.05 ? "g-txt" : (idx.pcr < 0.85 ? "r-txt" : "")}`;
-
   document.getElementById("sentVal").textContent = `${idx.sentiment} / 100`;
   document.getElementById("sentLbl").textContent = idx.sentiment_badge;
   document.getElementById("sentLbl").className = `gauge-lbl ${idx.sentiment >= 60 ? "g-txt" : (idx.sentiment <= 40 ? "r-txt" : "")}`;
-
   window.SankatCharts.drawGauge("pcrGaugeCanvas", idx.pcr, 0.5, 1.6);
   window.SankatCharts.drawGauge("sentGaugeCanvas", idx.sentiment, 0, 100);
-
   document.getElementById("chartIdxTitle").textContent = `${idx.name} (${selectedTf.toUpperCase()}) • VWAP: ${idx.vwap}`;
   const candles = selectedTf === "5m" ? idx.candles_5m : idx.candles_3m;
   window.SankatCharts.drawCandleChart("mainIndexChart", candles);
@@ -125,7 +134,6 @@ function renderSectors(d) {
       <span class="${isPos ? "g-txt" : "r-txt"}" style="text-align:right;">${isPos ? "+" : ""}${s.score}</span>
     </div>`;
   }).join("");
-
   if (!selectedSector && d.v_slope_sectors.length) selectedSector = d.v_slope_sectors[0].sector;
   if (selectedSector) showSectorDrill(selectedSector);
 }
@@ -134,7 +142,7 @@ function showSectorDrill(secName) {
   selectedSector = secName;
   if (!latestData) return;
   document.getElementById("drillSectorName").textContent = `${secName} Stocks`;
-  const list = latestData.sector_drilldown[secName] || [];
+  const list = sortByRFactor(latestData.sector_drilldown[secName]);
   document.getElementById("sectorDrillBody").innerHTML = list.map(st => {
     const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
@@ -146,7 +154,8 @@ function showSectorDrill(secName) {
 }
 
 function renderBoost(d) {
-  document.getElementById("boostBody").innerHTML = d.boost.slice(0, 15).map(st => {
+  const list = sortByRFactor(d.boost).slice(0, 15);
+  document.getElementById("boostBody").innerHTML = list.map(st => {
     const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
       <td><strong>${st.symbol}</strong><br><span style="font-size:10px;color:var(--muted)">${st.sector}</span></td>
@@ -157,7 +166,8 @@ function renderBoost(d) {
 }
 
 function renderBeacon(d) {
-  document.getElementById("beaconBody").innerHTML = d.beacon.slice(0, 15).map(st => {
+  const list = sortByRFactor(d.beacon).slice(0, 15);
+  document.getElementById("beaconBody").innerHTML = list.map(st => {
     const isBull = st.bo_type === "BULLISH BREAKOUT";
     const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
@@ -169,8 +179,8 @@ function renderBeacon(d) {
 }
 
 function renderPulseLists(d) {
-  const list = d.pulse[pulseSubTab] || [];
-  document.getElementById("pulseBody").innerHTML = list.slice(0, 15).map(st => {
+  const list = sortByRFactor(d.pulse[pulseSubTab]).slice(0, 15);
+  document.getElementById("pulseBody").innerHTML = list.map(st => {
     const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
       <td><strong>${st.symbol}</strong></td><td>${st.sector}</td><td>${st.ltp}</td>
