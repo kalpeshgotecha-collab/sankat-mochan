@@ -1,230 +1,159 @@
-import os
-import httpx
+import os, httpx
 from datetime import datetime, timezone, timedelta
 
 IST = timezone(timedelta(hours=5, minutes=30))
-
 UPSTOX_API_KEY = os.getenv("UPSTOX_API_KEY", "").strip()
 UPSTOX_API_SECRET = os.getenv("UPSTOX_API_SECRET", "").strip()
 UPSTOX_REDIRECT_URI = os.getenv("UPSTOX_REDIRECT_URI", "").strip()
 ACCESS_TOKEN = os.getenv("UPSTOX_ACCESS_TOKEN", "").strip()
-
 BASE_API = "https://" + "api." + "upstox" + ".com/v2"
+HIST_SYNCED_DATE, CANDLE_CACHE = "", {}
 
+INDEX_KEYS = {
+    "NIFTY 50": "NSE_INDEX%7CNifty%2050",
+    "BANK NIFTY": "NSE_INDEX%7CNifty%20Bank",
+    "FINNIFTY": "NSE_INDEX%7CNifty%20Fin%20Service",
+    "SENSEX": "BSE_INDEX%7CSENSEX",
+}
 
-HIST_SYNCED_DATE = ""
-CANDLE_CACHE = {}
+def _at(seq, i, d=0.0):
+    try: return seq.__getitem__(i)
+    except Exception: return d
 
 def get_login_url() -> str:
-    return (
-        f"{BASE_API}/login/authorization/dialog"
-        f"?response_type=code&client_id={UPSTOX_API_KEY}&redirect_uri={UPSTOX_REDIRECT_URI}"
-    )
+    return f"{BASE_API}/login/authorization/dialog?response_type=code&client_id={UPSTOX_API_KEY}&redirect_uri={UPSTOX_REDIRECT_URI}"
 
 async def exchange_code_for_token(code: str) -> str:
     global ACCESS_TOKEN, HIST_SYNCED_DATE, CANDLE_CACHE
-    url = f"{BASE_API}/login/authorization/token"
-    payload = {
-        "code": code,
-        "client_id": UPSTOX_API_KEY,
-        "client_secret": UPSTOX_API_SECRET,
-        "redirect_uri": UPSTOX_REDIRECT_URI,
-        "grant_type": "authorization_code",
-    }
-    headers = {"accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"}
+    payload = {"code": code, "client_id": UPSTOX_API_KEY, "client_secret": UPSTOX_API_SECRET, "redirect_uri": UPSTOX_REDIRECT_URI, "grant_type": "authorization_code"}
     async with httpx.AsyncClient(timeout=15.0) as client:
-        resp = await client.post(url, data=payload, headers=headers)
+        resp = await client.post(f"{BASE_API}/login/authorization/token", data=payload, headers={"accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"})
         if resp.status_code == 200:
-            ACCESS_TOKEN = resp.json().get("access_token", "")
-            HIST_SYNCED_DATE = ""
-            CANDLE_CACHE = {}
+            ACCESS_TOKEN, HIST_SYNCED_DATE, CANDLE_CACHE = resp.json().get("access_token", ""), "", {}
             return ACCESS_TOKEN
     return ""
 
-async def sync_10d_history(engine):
+def _agg(c1m, tf):
+    if not c1m: return list()
+    res, bkt, bs = list(), list(), None
+    for c in reversed(c1m):
+        try:
+            dt = datetime.fromisoformat(str(_at(c, 0)))
+            st = int(dt.replace(minute=(dt.minute // tf) * tf, second=0, microsecond=0).timestamp())
+        except Exception: continue
+        if bs is None: bs = st
+        if st != bs and bkt:
+            res.append({"time": bs, "open": float(_at(_at(bkt, 0), 1)), "high": max(float(_at(x, 2)) for x in bkt), "low": min(float(_at(x, 3)) for x in bkt), "close": float(_at(_at(bkt, -1), 4)), "volume": sum(float(_at(x, 5)) for x in bkt if len(x) > 5)})
+            bkt, bs = list(), st
+        bkt.append(c)
+    if bkt:
+        res.append({"time": bs, "open": float(_at(_at(bkt, 0), 1)), "high": max(float(_at(x, 2)) for x in bkt), "low": min(float(_at(x, 3)) for x in bkt), "close": float(_at(_at(bkt, -1), 4)), "volume": sum(float(_at(x, 5)) for x in bkt if len(x) > 5)})
+    return res[-150:]
+
+async def sync_last_trading_day(engine):
     global HIST_SYNCED_DATE
-    today_str = datetime.now(IST).strftime("%Y-%m-%d")
-    if not ACCESS_TOKEN or HIST_SYNCED_DATE == today_str:
-        return
-
-    from_date = (datetime.now(IST) - timedelta(days=35)).strftime("%Y-%m-%d")
-    headers = {"Authorization": f"Bearer {ACCESS_TOKEN}", "Accept": "application/json"}
-
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    today = datetime.now(IST).strftime("%Y-%m-%d")
+    if not ACCESS_TOKEN or HIST_SYNCED_DATE == today: return
+    f35 = (datetime.now(IST) - timedelta(days=35)).strftime("%Y-%m-%d")
+    f7 = (datetime.now(IST) - timedelta(days=7)).strftime("%Y-%m-%d")
+    hdr = {"Authorization": f"Bearer {ACCESS_TOKEN}", "Accept": "application/json"}
+    async with httpx.AsyncClient(timeout=12.0) as cl:
+        for name, key in INDEX_KEYS.items():
+            if name not in engine.indices: continue
+            try:
+                r = await cl.get(f"{BASE_API}/historical-candle/{key}/day/{today}/{f35}", headers=hdr)
+                cs = r.json().get("data", {}).get("candles", list()) if r.status_code == 200 else list()
+                if cs:
+                    ld, idx = _at(cs, 0), engine.indices[name]
+                    idx["open"], idx["high"], idx["low"], idx["ltp"] = float(_at(ld, 1)), float(_at(ld, 2)), float(_at(ld, 3)), float(_at(ld, 4))
+                    idx["prev_close"] = float(_at(_at(cs, 1), 4)) if len(cs) >= 2 else idx["open"]
+                    idx["vwap"], idx["last_date"] = round((idx["high"] + idx["low"] + idx["ltp"]) / 3, 2), str(_at(ld, 0))[:10]
+                r1 = await cl.get(f"{BASE_API}/historical-candle/{key}/1minute/{today}/{f7}", headers=hdr)
+                ac = r1.json().get("data", {}).get("candles", list()) if r1.status_code == 200 else list()
+                if ac:
+                    d_str = str(_at(_at(ac, 0), 0))[:10]
+                    dc = [c for c in ac if str(_at(c, 0)).startswith(d_str)]
+                    if _agg(dc, 3): engine.indices[name]["candles_3m"] = _agg(dc, 3)
+                    if _agg(dc, 5): engine.indices[name]["candles_5m"] = _agg(dc, 5)
+            except Exception: continue
         for sym, s in list(engine.stocks.items()):
             try:
-                inst_key = f"NSE_EQ%7C{sym}"
-                url = f"{BASE_API}/historical-candle/{inst_key}/day/{today_str}/{from_date}"
-                resp = await client.get(url, headers=headers)
-                if resp.status_code == 200:
-                    candles = resp.json().get("data", {}).get("candles", [])
-                    if candles:
-                        last_day = candles[0]
-                        if s.get("ltp", 0) == 0 or len(candles) >= 1:
-                            s["last_trading_open"] = float(last_day[1])
-                            s["last_trading_high"] = float(last_day[2])
-                            s["last_trading_low"] = float(last_day[3])
-                            s["last_trading_close"] = float(last_day[4])
-                            s["last_trading_date"] = str(last_day[0])[:10]
-                        if len(candles) >= 2:
-                            s["last_trading_prev_close"] = float(candles[1][4])
-                        else:
-                            s["last_trading_prev_close"] = float(last_day[1])
-
-                    past_10 = candles[1:11] if len(candles) > 1 else candles[:10]
-                    if past_10:
-                        s["hist_highs"] = [float(c[2]) for c in past_10]
-                        s["hist_lows"] = [float(c[3]) for c in past_10]
-                        s["pdh"] = s["hist_highs"][0]
-                        s["pdl"] = s["hist_lows"][0]
-                    if len(candles) >= 5:
-                        top_20 = candles[1:21] if len(candles) > 5 else candles[:20]
-                        s["major_res"] = max(float(c[2]) for c in top_20)
-                        s["major_sup"] = min(float(c[3]) for c in top_20)
-            except Exception:
-                continue
-    HIST_SYNCED_DATE = today_str
-
-def _aggregate_candles(candles_1m, tf_minutes):
-    if not candles_1m:
-        return []
-    ordered = list(reversed(candles_1m))
-    result = []
-    bucket = []
-    bucket_start = None
-    for c in ordered:
-        ts_str = str(c[0])
-        try:
-            dt = datetime.fromisoformat(ts_str)
-            minute_slot = (dt.minute // tf_minutes) * tf_minutes
-            slot_dt = dt.replace(minute=minute_slot, second=0, microsecond=0)
-            slot_ts = int(slot_dt.timestamp())
-        except Exception:
-            continue
-        if bucket_start is None:
-            bucket_start = slot_ts
-        if slot_ts != bucket_start and bucket:
-            result.append({
-                "time": bucket_start,
-                "open": float(bucket[0][1]),
-                "high": max(float(x[2]) for x in bucket),
-                "low": min(float(x[3]) for x in bucket),
-                "close": float(bucket[-1][4]),
-                "volume": sum(float(x[5]) for x in bucket if len(x) > 5),
-            })
-            bucket = []
-            bucket_start = slot_ts
-        bucket.append(c)
-    if bucket:
-        result.append({
-            "time": bucket_start,
-            "open": float(bucket[0][1]),
-            "high": max(float(x[2]) for x in bucket),
-            "low": min(float(x[3]) for x in bucket),
-            "close": float(bucket[-1][4]),
-            "volume": sum(float(x[5]) for x in bucket if len(x) > 5),
-        })
-    return result[-150:]
+                r = await cl.get(f"{BASE_API}/historical-candle/NSE_EQ%7C{sym}/day/{today}/{f35}", headers=hdr)
+                cs = r.json().get("data", {}).get("candles", list()) if r.status_code == 200 else list()
+                if cs:
+                    ld = _at(cs, 0)
+                    s["open"], s["high"], s["low"], s["ltp"] = float(_at(ld, 1)), float(_at(ld, 2)), float(_at(ld, 3)), float(_at(ld, 4))
+                    s["prev_close"] = float(_at(_at(cs, 1), 4)) if len(cs) >= 2 else s["open"]
+                    s["vwap"], s["last_trading_date"] = round((s["high"] + s["low"] + s["ltp"]) / 3, 2), str(_at(ld, 0))[:10]
+                p10 = cs[1:11] if len(cs) > 1 else cs[:10]
+                if p10:
+                    s["hist_highs"], s["hist_lows"] = [float(_at(c, 2)) for c in p10], [float(_at(c, 3)) for c in p10]
+                    s["pdh"], s["pdl"] = _at(s["hist_highs"], 0), _at(s["hist_lows"], 0)
+                if len(cs) >= 5:
+                    t20 = cs[1:21] if len(cs) > 5 else cs[:20]
+                    s["major_res"], s["major_sup"] = max(float(_at(c, 2)) for c in t20), min(float(_at(c, 3)) for c in t20)
+            except Exception: continue
+    HIST_SYNCED_DATE = today
 
 async def sync_stock_candles(engine, sym: str):
-    if not ACCESS_TOKEN or sym not in engine.stocks:
-        return
-    now_ts = datetime.now(IST).timestamp()
-    if sym in CANDLE_CACHE and (now_ts - CANDLE_CACHE[sym]) < 20:
-        return
-
-    headers = {"Authorization": f"Bearer {ACCESS_TOKEN}", "Accept": "application/json"}
-    inst_key = f"NSE_EQ%7C{sym}"
-    today_str = datetime.now(IST).strftime("%Y-%m-%d")
-    from_date = (datetime.now(IST) - timedelta(days=7)).strftime("%Y-%m-%d")
-
-    raw_1m = []
+    if not ACCESS_TOKEN or sym not in engine.stocks: return
+    now = datetime.now(IST).timestamp()
+    if sym in CANDLE_CACHE and (now - CANDLE_CACHE[sym]) < 20: return
+    hdr = {"Authorization": f"Bearer {ACCESS_TOKEN}", "Accept": "application/json"}
+    ik, today = f"NSE_EQ%7C{sym}", datetime.now(IST).strftime("%Y-%m-%d")
+    f7 = (datetime.now(IST) - timedelta(days=7)).strftime("%Y-%m-%d")
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            url_intra = f"{BASE_API}/historical-candle/intraday/{inst_key}/1minute"
-            r1 = await client.get(url_intra, headers=headers)
-            if r1.status_code == 200:
-                raw_1m = r1.json().get("data", {}).get("candles", [])
-            if not raw_1m:
-                url_hist = f"{BASE_API}/historical-candle/{inst_key}/1minute/{today_str}/{from_date}"
-                r2 = await client.get(url_hist, headers=headers)
-                if r2.status_code == 200:
-                    all_c = r2.json().get("data", {}).get("candles", [])
-                    if all_c:
-                        last_dt = str(all_c[0][0])[:10]
-                        raw_1m = [c for c in all_c if str(c[0]).startswith(last_dt)]
-        if raw_1m:
+        async with httpx.AsyncClient(timeout=8.0) as cl:
+            r1 = await cl.get(f"{BASE_API}/historical-candle/intraday/{ik}/1minute", headers=hdr)
+            raw = r1.json().get("data", {}).get("candles", list()) if r1.status_code == 200 else list()
+            if not raw:
+                r2 = await cl.get(f"{BASE_API}/historical-candle/{ik}/1minute/{today}/{f7}", headers=hdr)
+                ac = r2.json().get("data", {}).get("candles", list()) if r2.status_code == 200 else list()
+                if ac:
+                    dt_s = str(_at(_at(ac, 0), 0))[:10]
+                    raw = [c for c in ac if str(_at(c, 0)).startswith(dt_s)]
+        if raw:
             s = engine.stocks[sym]
-            c3 = _aggregate_candles(raw_1m, 3)
-            c5 = _aggregate_candles(raw_1m, 5)
-            if c3:
-                s["candles_3m"] = c3
-            if c5:
-                s["candles_5m"] = c5
-            CANDLE_CACHE[sym] = now_ts
-    except Exception:
-        pass
+            if _agg(raw, 3): s["candles_3m"] = _agg(raw, 3)
+            if _agg(raw, 5): s["candles_5m"] = _agg(raw, 5)
+            CANDLE_CACHE[sym] = now
+    except Exception: pass
 
 async def sync_live_quotes(engine) -> bool:
-    if not ACCESS_TOKEN:
-        return False
-
-    await sync_10d_history(engine)
-
-    headers = {"Authorization": f"Bearer {ACCESS_TOKEN}", "Accept": "application/json"}
-    all_syms = list(engine.stocks.keys())
-    updated_any = False
-    is_closed_session = False
-
+    if not ACCESS_TOKEN: return False
+    await sync_last_trading_day(engine)
+    hdr = {"Authorization": f"Bearer {ACCESS_TOKEN}", "Accept": "application/json"}
+    syms, live = list(engine.stocks.keys()), False
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            for i in range(0, len(all_syms), 80):
-                batch = all_syms[i:i + 80]
-                keys = ",".join([f"NSE_EQ|{s}" for s in batch])
-                url = f"{BASE_API}/market-quote/quotes?instrument_key={keys}"
-                resp = await client.get(url, headers=headers)
-                if resp.status_code != 200:
-                    continue
-                data = resp.json().get("data", {})
-                for k, val in data.items():
+        async with httpx.AsyncClient(timeout=8.0) as cl:
+            ik = "NSE_INDEX|Nifty 50,NSE_INDEX|Nifty Bank,NSE_INDEX|Nifty Fin Service,BSE_INDEX|SENSEX"
+            ri = await cl.get(f"{BASE_API}/market-quote/quotes?instrument_key={ik}", headers=hdr)
+            if ri.status_code == 200:
+                mp = {"Nifty 50": "NIFTY 50", "Nifty Bank": "BANK NIFTY", "Nifty Fin Service": "FINNIFTY", "SENSEX": "SENSEX"}
+                for k, v in ri.json().get("data", {}).items():
+                    oh, ov, lv = v.get("ohlc", {}), float(v.get("ohlc", {}).get("open") or 0), float(v.get("last_price") or 0)
+                    if ov > 0 and lv > 0:
+                        for rk, tn in mp.items():
+                            if rk in k and tn in engine.indices:
+                                ix = engine.indices[tn]
+                                ix["ltp"], ix["open"], ix["high"], ix["low"] = lv, ov, float(oh.get("high") or lv), float(oh.get("low") or lv)
+                                if oh.get("close"): ix["prev_close"] = float(oh["close"])
+                                live = True
+            for i in range(0, len(syms), 80):
+                ks = ",".join([f"NSE_EQ|{s}" for s in syms[i:i + 80]])
+                rp = await cl.get(f"{BASE_API}/market-quote/quotes?instrument_key={ks}", headers=hdr)
+                if rp.status_code != 200: continue
+                for k, v in rp.json().get("data", {}).items():
                     sym = k.split(":")[-1].replace("-EQ", "")
                     if sym in engine.stocks:
-                        s = engine.stocks[sym]
-                        ohlc = val.get("ohlc", {})
-                        ltp = float(val.get("last_price") or 0)
-                        o_val = float(ohlc.get("open") or 0)
-                        h_val = float(ohlc.get("high") or 0)
-                        l_val = float(ohlc.get("low") or 0)
-                        c_val = float(ohlc.get("close") or 0)
-
-                        if o_val > 0 and ltp > 0:
-                            s["ltp"] = ltp
-                            s["open"] = o_val
-                            s["high"] = h_val if h_val > 0 else ltp
-                            s["low"] = l_val if l_val > 0 else ltp
-                            if c_val > 0:
-                                s["prev_close"] = c_val
-                            if val.get("average_price"):
-                                s["vwap"] = float(val["average_price"])
-                            updated_any = True
-                        elif s.get("last_trading_close", 0) > 0:
-                            s["ltp"] = s["last_trading_close"]
-                            s["open"] = s["last_trading_open"]
-                            s["high"] = s["last_trading_high"]
-                            s["low"] = s["last_trading_low"]
-                            s["prev_close"] = s["last_trading_prev_close"]
-                            if s.get("vwap", 0) == 0:
-                                s["vwap"] = round((s["high"] + s["low"] + s["ltp"]) / 3, 2)
-                            updated_any = True
-                            is_closed_session = True
-
-        if updated_any:
-            if is_closed_session:
-                sample = next(iter(engine.stocks.values()), {})
-                ld = sample.get("last_trading_date", "")
-                engine.last_update_str = f"Closed ({ld})" if ld else "Market Closed"
-            else:
-                engine.last_update_str = datetime.now(IST).strftime("%H:%M:%S")
-        return updated_any
+                        s, oh, ltp, ov = engine.stocks[sym], v.get("ohlc", {}), float(v.get("last_price") or 0), float(v.get("ohlc", {}).get("open") or 0)
+                        if ov > 0 and ltp > 0:
+                            s["ltp"], s["open"], s["high"], s["low"] = ltp, ov, float(oh.get("high") or ltp), float(oh.get("low") or ltp)
+                            if oh.get("close"): s["prev_close"] = float(oh["close"])
+                            if v.get("average_price"): s["vwap"] = float(v["average_price"])
+                            live = True
+        ld = engine.indices.get("NIFTY 50", {}).get("last_date", "")
+        engine.last_update_str = datetime.now(IST).strftime("%H:%M:%S") if live else (f"Closed ({ld})" if ld else "Market Closed")
+        return True
     except Exception:
         return False
