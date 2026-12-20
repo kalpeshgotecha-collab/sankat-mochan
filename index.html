@@ -7,26 +7,22 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-
   <header class="top-header">
     <div>
       <div class="brand-title">⚡ સંકટ મોચન PRO</div>
       <div class="brand-sub">NSE 218 F&O Live Scanner & Option Apex</div>
     </div>
-
     <div class="breadth-pill">
       <span class="dot-live"></span>
       <span id="liveTime">--:--:--</span>
       <span class="g-txt" id="advCount">▲ 0</span>
       <span class="r-txt" id="decCount">▼ 0 (218 F&O)</span>
     </div>
-
     <div class="controls-right">
       <a id="upstoxLoginBtn" href="/auth/login" class="login-btn">🔑 Login Upstox</a>
       <button class="theme-btn" onclick="toggleTheme()">🌓 Theme</button>
     </div>
   </header>
-
   <nav class="desktop-nav">
     <button class="nav-tab active" data-tab="all" onclick="switchTab('all')">📊 All Terminal</button>
     <button class="nav-tab" data-tab="apex" onclick="switchTab('apex')">⚡ Option Apex</button>
@@ -35,10 +31,8 @@
     <button class="nav-tab" data-tab="beacon" onclick="switchTab('beacon')">🎯 Breakout Beacon</button>
     <button class="nav-tab" data-tab="pulse" onclick="switchTab('pulse')">💓 Market Pulse</button>
   </nav>
-
   <main class="container">
     <div class="bento-grid">
-
       <section id="sec-apex" class="card span-12">
         <div class="card-header">
           <span class="card-title">⚡ Option Apex — Indices, Gauges & Net OI Flow</span>
@@ -47,9 +41,7 @@
             <button class="sub-btn" onclick="setIndexTf('5m', this)">5m</button>
           </div>
         </div>
-
         <div id="idxCards" class="idx-row"></div>
-
         <div class="gauges-row">
           <div class="gauge-box">
             <div class="gauge-title">Intraday PCR Gauge</div>
@@ -64,9 +56,7 @@
             <div id="sentLbl" class="gauge-lbl">SIDEWAYS</div>
           </div>
         </div>
-
         <div style="font-size:12px;font-weight:700;color:var(--accent);" id="chartIdxTitle">NIFTY 50 (3M)</div>
-
         <div class="chart-toolbar" id="mainToolbar">
           <div class="tool-group">
             <button class="tool-btn active" onclick="setChartTool('mainIndexChart','cursor',this)">✛ Cursor</button>
@@ -78,13 +68,10 @@
           </div>
           <span class="ohlc-readout" id="mainOhlcReadout">O: -- H: -- L: -- C: --</span>
         </div>
-
         <canvas id="mainIndexChart" class="chart-box"></canvas>
-
         <div style="font-size:11px;font-weight:700;color:var(--muted);">Net OI / Option Flow (ΔPE OI − ΔCE OI)</div>
         <canvas id="mainOiBarChart" class="oi-bar-box"></canvas>
       </section>
-
       <section id="sec-sectors" class="card span-6">
         <div class="card-header">
           <span class="card-title">🏛️ Sectoral Scope (BP Score)</span>
@@ -92,7 +79,6 @@
         </div>
         <div id="sectorBars" class="sector-bars"></div>
       </section>
-
       <section id="sec-drill" class="card span-6">
         <div class="card-header">
           <span class="card-title" id="drillSectorName">Sector Stocks</span>
@@ -107,37 +93,34 @@
           </table>
         </div>
       </section>
-
       <section id="sec-boost" class="card span-6">
         <div class="card-header">
           <span class="card-title">🚀 Intraday Boost (Momentum)</span>
-          <span class="badge badge-g">Live R-Factor</span>
+          <span class="badge badge-g">1.5x+ R-Factor</span>
         </div>
         <div class="tbl-wrap">
           <table>
             <thead>
-              <tr><th>Stock</th><th>LTP</th><th>Chg%</th><th>R-Fac</th><th>Score</th></tr>
+              <tr><th>Stock</th><th>LTP</th><th>R-Fac</th><th>Chg%</th><th>Score</th></tr>
             </thead>
             <tbody id="boostBody"></tbody>
           </table>
         </div>
       </section>
-
       <section id="sec-beacon" class="card span-6">
         <div class="card-header">
-          <span class="card-title">🎯 Breakout Beacon (1D–10D+ & Major S/R)</span>
-          <span class="badge badge-a">1.3x+ R-Fac</span>
+          <span class="card-title">🎯 Breakout Beacon (15m ORB & 1D–100D+)</span>
+          <span class="badge badge-a">1.5x+ R-Fac</span>
         </div>
         <div class="tbl-wrap">
           <table>
             <thead>
-              <tr><th>Setup</th><th>Signal</th><th>LTP</th><th>Chg%</th><th>R-Fac</th></tr>
+              <tr><th>Setup</th><th>Signal</th><th>R-Fac</th><th>LTP</th><th>Chg%</th></tr>
             </thead>
             <tbody id="beaconBody"></tbody>
           </table>
         </div>
       </section>
-
       <section id="sec-pulse" class="card span-12">
         <div class="card-header">
           <span class="card-title">💓 Market Pulse Movers</span>
@@ -151,16 +134,14 @@
         <div class="tbl-wrap">
           <table>
             <thead>
-              <tr><th>Symbol</th><th>Sector</th><th>LTP</th><th>Chg%</th><th>R-Factor</th></tr>
+              <tr><th>Symbol</th><th>LTP</th><th>Chg%</th><th>Sector</th><th>Fut OI</th></tr>
             </thead>
             <tbody id="pulseBody"></tbody>
           </table>
         </div>
       </section>
-
     </div>
   </main>
-
   <div id="stockModal" class="modal-backdrop" onclick="if(event.target===this) closeStockModal()">
     <div class="modal-card">
       <div class="card-header">
@@ -171,7 +152,6 @@
           <button class="sub-btn" onclick="closeStockModal()">✕ Close</button>
         </div>
       </div>
-
       <div class="chart-toolbar" id="modalToolbar">
         <div class="tool-group">
           <button class="tool-btn active" onclick="setChartTool('stockModalChart','cursor',this)">✛ Cursor</button>
@@ -183,11 +163,9 @@
         </div>
         <span class="ohlc-readout" id="modalOhlcReadout">O: -- H: -- L: -- C: --</span>
       </div>
-
       <canvas id="stockModalChart" class="chart-box"></canvas>
     </div>
   </div>
-
   <nav class="mobile-nav">
     <button class="m-tab active" data-tab="all" onclick="switchTab('all')">📊<span>All</span></button>
     <button class="m-tab" data-tab="apex" onclick="switchTab('apex')">⚡<span>Apex</span></button>
@@ -196,7 +174,6 @@
     <button class="m-tab" data-tab="beacon" onclick="switchTab('beacon')">🎯<span>Beacon</span></button>
     <button class="m-tab" data-tab="pulse" onclick="switchTab('pulse')">💓<span>Pulse</span></button>
   </nav>
-
   <script src="/charts.js"></script>
   <script src="/app.js"></script>
 </body>
