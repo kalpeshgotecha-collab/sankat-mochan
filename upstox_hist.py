@@ -22,6 +22,8 @@ def _agg(c1m, tf):
     for c in reversed(c1m):
         try:
             dt = datetime.fromisoformat(str(_at(c, 0)))
+            m_day = dt.hour * 60 + dt.minute
+            if m_day < 555 or m_day >= 925: continue
             st = int(dt.replace(minute=(dt.minute // tf) * tf, second=0, microsecond=0).timestamp())
         except Exception: continue
         if bs is None: bs = st
