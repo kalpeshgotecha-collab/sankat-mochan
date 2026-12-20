@@ -6,25 +6,53 @@ window.SankatCharts = (function () {
     const sp = Math.max(mx - mn, 0.5);
     return { mn: mn - sp * 0.06, mx: mx + sp * 0.06 };
   };
-  const rdt = (id, x) => { const el = document.getElementById(id === "mainIndexChart" ? "mainOhlcReadout" : "modalOhlcReadout"); if (el && x) el.textContent = `O:${x.open.toFixed(1)} H:${x.high.toFixed(1)} L:${x.low.toFixed(1)} C:${x.close.toFixed(1)}`; };
+  const rdt = (id, x) => {
+    const el = document.getElementById(id === "mainIndexChart" ? "mainOhlcReadout" : "modalOhlcReadout");
+    if (el && x) el.textContent = `O:${x.open.toFixed(1)} H:${x.high.toFixed(1)} L:${x.low.toFixed(1)} C:${x.close.toFixed(1)}`;
+  };
+  function syncOi(id) {
+    if (id === "mainIndexChart" && st(id).c.length) window.SankatCharts.drawOiBars("mainOiBarChart", st(id).c);
+  }
   function bind(id) {
-    const c = document.getElementById(id), s = st(id); if (!c || s.on) return; s.on = true;
+    const c = document.getElementById(id), s = st(id);
+    if (!c || s.on) return;
+    s.on = true;
     const pt = (cx, cy) => {
-      const r = c.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, pW = r.width - 62, pH = r.height - 36, tot = s.c.length, cnt = Math.min(s.vis, Math.max(tot, 1)), si = Math.max(0, tot - cnt - s.off), vis = s.c.slice(si, si + cnt), { mn, mx } = bnd(vis);
-      return { x, y, W: r.width, idx: si + Math.min(vis.length - 1, Math.max(0, Math.floor((Math.max(0, Math.min(pW, x - 8)) / Math.max(pW, 1)) * vis.length))), pr: mx - (Math.max(0, Math.min(pH, y - 14)) / Math.max(pH, 1)) * (mx - mn) };
+      const r = c.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, pW = r.width - 62, pH = r.height - 36;
+      const tot = s.c.length, cnt = Math.min(s.vis, Math.max(tot, 1)), si = Math.max(0, tot - cnt - s.off), vis = s.c.slice(si, si + cnt), { mn, mx } = bnd(vis);
+      const idx = si + Math.min(vis.length - 1, Math.max(0, Math.floor((Math.max(0, Math.min(pW, x - 8)) / Math.max(pW, 1)) * vis.length)));
+      return { x, y, W: r.width, idx, pr: mx - (Math.max(0, Math.min(pH, y - 14)) / Math.max(pH, 1)) * (mx - mn) };
     };
-    const dn = (cx, cy) => { const p = pt(cx, cy); s.xh = { x: p.x, y: p.y }; rdt(id, s.c.at(p.idx)); if (s.tool === "cursor") { s.drag = true; s.sx = p.x; s.soff = s.off; } else if (s.tool === "hline") s.drw.push({ t: "hline", pr: p.pr }); else if (s.tool === "vline") s.drw.push({ t: "vline", idx: p.idx }); else s.cur = { t: s.tool, i1: p.idx, p1: p.pr, i2: p.idx, p2: p.pr }; rnd(id); };
-    const mv = (cx, cy) => { const p = pt(cx, cy); s.xh = { x: p.x, y: p.y }; rdt(id, s.c.at(p.idx)); if (s.tool === "cursor" && s.drag) { s.off = Math.max(0, Math.min(Math.max(0, s.c.length - Math.min(s.vis, s.c.length)), s.soff + Math.round((p.x - s.sx) / Math.max(4, p.W / Math.max(s.vis, 10))))); } else if (s.cur) { s.cur.i2 = p.idx; s.cur.p2 = p.pr; } rnd(id); };
+    const dn = (cx, cy) => {
+      const p = pt(cx, cy); s.xh = { x: p.x, y: p.y }; rdt(id, s.c.at(p.idx));
+      if (s.tool === "cursor") { s.drag = true; s.sx = p.x; s.soff = s.off; }
+      else if (s.tool === "hline") s.drw.push({ t: "hline", pr: p.pr });
+      else if (s.tool === "vline") s.drw.push({ t: "vline", idx: p.idx });
+      else if (s.tool === "brush") s.cur = { t: "brush", pts: Array.of({ i: p.idx, p: p.pr }) };
+      else s.cur = { t: s.tool, i1: p.idx, p1: p.pr, i2: p.idx, p2: p.pr };
+      rnd(id); syncOi(id);
+    };
+    const mv = (cx, cy) => {
+      const p = pt(cx, cy); s.xh = { x: p.x, y: p.y }; rdt(id, s.c.at(p.idx));
+      if (s.tool === "cursor" && s.drag) s.off = Math.max(0, Math.min(Math.max(0, s.c.length - Math.min(s.vis, s.c.length)), s.soff + Math.round((p.x - s.sx) / Math.max(4, p.W / Math.max(s.vis, 10)))));
+      else if (s.cur && s.cur.t === "brush") s.cur.pts.push({ i: p.idx, p: p.pr });
+      else if (s.cur) { s.cur.i2 = p.idx; s.cur.p2 = p.pr; }
+      rnd(id); syncOi(id);
+    };
     const up = () => { s.drag = false; if (s.cur) { s.drw.push(s.cur); s.cur = null; rnd(id); } };
-    c.addEventListener("mousedown", e => dn(e.clientX, e.clientY)); window.addEventListener("mousemove", e => { if (s.drag || s.cur) mv(e.clientX, e.clientY); }); c.addEventListener("mousemove", e => { if (!s.drag && !s.cur) mv(e.clientX, e.clientY); }); window.addEventListener("mouseup", up);
-    c.addEventListener("wheel", e => { e.preventDefault(); s.vis = Math.max(12, Math.min(150, s.vis + (e.deltaY > 0 ? 5 : -5))); rnd(id); }, { passive: false });
+    c.addEventListener("mousedown", e => dn(e.clientX, e.clientY));
+    window.addEventListener("mousemove", e => { if (s.drag || s.cur) mv(e.clientX, e.clientY); });
+    c.addEventListener("mousemove", e => { if (!s.drag && !s.cur) mv(e.clientX, e.clientY); });
+    window.addEventListener("mouseup", up);
+    c.addEventListener("wheel", e => { e.preventDefault(); s.vis = Math.max(12, Math.min(150, s.vis + (e.deltaY > 0 ? 5 : -5))); rnd(id); syncOi(id); }, { passive: false });
     c.addEventListener("touchstart", e => { if (e.touches.length === 2) s.pd = Math.hypot(e.touches.item(0).clientX - e.touches.item(1).clientX, e.touches.item(0).clientY - e.touches.item(1).clientY); else if (e.touches.length === 1) dn(e.touches.item(0).clientX, e.touches.item(0).clientY); }, { passive: true });
-    c.addEventListener("touchmove", e => { e.preventDefault(); if (e.touches.length === 2 && s.pd > 0) { const d = Math.hypot(e.touches.item(0).clientX - e.touches.item(1).clientX, e.touches.item(0).clientY - e.touches.item(1).clientY); if (Math.abs(s.pd - d) > 6) { s.vis = Math.max(12, Math.min(150, s.vis + (s.pd > d ? 3 : -3))); s.pd = d; rnd(id); } } else if (e.touches.length === 1) mv(e.touches.item(0).clientX, e.touches.item(0).clientY); }, { passive: false });
+    c.addEventListener("touchmove", e => { e.preventDefault(); if (e.touches.length === 2 && s.pd > 0) { const d = Math.hypot(e.touches.item(0).clientX - e.touches.item(1).clientX, e.touches.item(0).clientY - e.touches.item(1).clientY); if (Math.abs(s.pd - d) > 6) { s.vis = Math.max(12, Math.min(150, s.vis + (s.pd > d ? 3 : -3))); s.pd = d; rnd(id); syncOi(id); } } else if (e.touches.length === 1) mv(e.touches.item(0).clientX, e.touches.item(0).clientY); }, { passive: false });
     c.addEventListener("touchend", () => { s.pd = 0; up(); });
   }
   function rnd(id) {
     const c = document.getElementById(id), s = st(id); if (!c || !s.c.length) return;
-    const dpr = window.devicePixelRatio || 1, r = c.getBoundingClientRect(); if (!r.width || !r.height) return; c.width = r.width * dpr; c.height = r.height * dpr;
+    const dpr = window.devicePixelRatio || 1, r = c.getBoundingClientRect(); if (!r.width || !r.height) return;
+    c.width = r.width * dpr; c.height = r.height * dpr;
     const ctx = c.getContext("2d"); ctx.scale(dpr, dpr); const W = r.width, H = r.height, dk = document.documentElement.getAttribute("data-theme") !== "light";
     ctx.fillStyle = dk ? "#1a1f2e" : "#f8fafc"; ctx.fillRect(0, 0, W, H);
     const pL = 8, pR = 54, pT = 14, pB = 22, pW = W - pL - pR, pH = H - pT - pB, tot = s.c.length, cnt = Math.min(s.vis, tot); s.off = Math.min(s.off, Math.max(0, tot - cnt));
@@ -35,9 +63,10 @@ window.SankatCharts = (function () {
     vis.forEach((x, i) => { const cx = pL + i * step + step / 2, col = x.close >= x.open ? "#00e676" : "#ff5252"; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(cx, yOf(x.high)); ctx.lineTo(cx, yOf(x.low)); ctx.stroke(); ctx.fillStyle = col; ctx.fillRect(cx - bw / 2, yOf(Math.max(x.open, x.close)), bw, Math.max(1.5, yOf(Math.min(x.open, x.close)) - yOf(Math.max(x.open, x.close)))); });
     ctx.strokeStyle = "#ffab00"; ctx.lineWidth = 1.6; ctx.beginPath(); vis.forEach((x, i) => { if (x.vwap) { const cx = pL + i * step + step / 2; i === 0 ? ctx.moveTo(cx, yOf(x.vwap)) : ctx.lineTo(cx, yOf(x.vwap)); } }); ctx.stroke();
     (s.cur ? Array.of(...s.drw, s.cur) : s.drw).forEach(d => {
-      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.8;
+      ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2;
       if (d.t === "hline") { const y = yOf(d.pr); ctx.beginPath(); ctx.moveTo(pL, y); ctx.lineTo(W - pR, y); ctx.stroke(); }
       else if (d.t === "vline") { const x = xOf(d.idx); ctx.beginPath(); ctx.moveTo(x, pT); ctx.lineTo(x, H - pB); ctx.stroke(); }
+      else if (d.t === "brush" && d.pts.length) { ctx.beginPath(); d.pts.forEach((pt, k) => k === 0 ? ctx.moveTo(xOf(pt.i), yOf(pt.p)) : ctx.lineTo(xOf(pt.i), yOf(pt.p))); ctx.stroke(); }
       else if (d.t === "trend") { ctx.beginPath(); ctx.moveTo(xOf(d.i1), yOf(d.p1)); ctx.lineTo(xOf(d.i2), yOf(d.p2)); ctx.stroke(); }
       else if (d.t === "rect") { const x1 = xOf(d.i1), y1 = yOf(d.p1), x2 = xOf(d.i2), y2 = yOf(d.p2); ctx.fillStyle = "rgba(56,189,248,0.14)"; ctx.fillRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)); ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1)); }
     });
@@ -58,17 +87,14 @@ window.SankatCharts = (function () {
     setTool(id, t) { const s = st(id); s.tool = t; s.cur = null; rnd(id); },
     clearDrawings(id) { const s = st(id); s.drw = Array.of(); s.cur = null; rnd(id); },
     drawOiBars(id, c) {
-      const el = document.getElementById(id); if (!el || !c || !c.length) return; const dpr = window.devicePixelRatio || 1, r = el.getBoundingClientRect(); el.width = r.width * dpr; el.height = r.height * dpr;
+      const el = document.getElementById(id), ms = st("mainIndexChart"); if (!el || !c || !c.length) return; const dpr = window.devicePixelRatio || 1, r = el.getBoundingClientRect(); el.width = r.width * dpr; el.height = r.height * dpr;
       const ctx = el.getContext("2d"); ctx.scale(dpr, dpr); const W = r.width, H = r.height, dk = document.documentElement.getAttribute("data-theme") !== "light";
       ctx.fillStyle = dk ? "#1a1f2e" : "#f8fafc"; ctx.fillRect(0, 0, W, H);
-      const pL = 8, pR = 14, hasSp = Boolean(c.at(0).strike), midY = hasSp ? (H - 16) / 2 : H / 2, pW = W - pL - pR, maxA = Math.max(1000, ...c.map(x => Math.abs(x.net_oi || 0)));
+      const pL = 8, pR = 54, tot = c.length, cnt = Math.min(ms.vis || 45, tot), si = Math.max(0, tot - cnt - (ms.off || 0)), vis = c.slice(si, si + cnt), midY = H / 2, pW = W - pL - pR, maxA = Math.max(1000, ...vis.map(x => Math.abs(x.net_oi || 0)));
       ctx.strokeStyle = dk ? "#334155" : "#94a3b8"; ctx.beginPath(); ctx.moveTo(pL, midY); ctx.lineTo(W - pR, midY); ctx.stroke();
-      const step = pW / c.length, bw = Math.max(4, step * 0.58); ctx.font = "9px sans-serif"; ctx.textAlign = "center";
-      c.forEach((x, i) => {
-        const v = x.net_oi || 0, cx = pL + i * step + step / 2, bH = (Math.abs(v) / maxA) * (midY - 6);
-        ctx.fillStyle = v >= 0 ? "#00e676" : "#ff5252"; ctx.fillRect(cx - bw / 2, v >= 0 ? midY - bH : midY, bw, Math.max(2, bH));
-        if (hasSp && (c.length <= 16 || i % 2 === 0)) { ctx.fillStyle = dk ? "#94a3b8" : "#475569"; ctx.fillText(String(x.strike), cx, H - 4); }
-      });
+      const step = pW / Math.max(vis.length, 1), bw = Math.max(3, step * 0.62);
+      vis.forEach((x, i) => { const v = x.net_oi || 0, cx = pL + i * step + step / 2, bH = (Math.abs(v) / maxA) * (midY - 6); ctx.fillStyle = v >= 0 ? "#00e676" : "#ff5252"; ctx.fillRect(cx - bw / 2, v >= 0 ? midY - bH : midY, bw, Math.max(2, bH)); });
+      if (ms.xh && ms.xh.x >= pL && ms.xh.x <= W - pR) { ctx.save(); ctx.setLineDash(Array.of(4, 4)); ctx.strokeStyle = dk ? "#cbd5e1" : "#334155"; ctx.beginPath(); ctx.moveTo(ms.xh.x, 0); ctx.lineTo(ms.xh.x, H); ctx.stroke(); ctx.restore(); }
     }
   };
 })();
