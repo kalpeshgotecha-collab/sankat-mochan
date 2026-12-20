@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>સંકટ મોચન PRO — NSE 218 F&O Terminal</title>
+  <title>સંકટ મોચન PRO — NSE F&O Terminal</title>
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <header class="top-header">
     <div>
       <div class="brand-title">⚡ સંકટ મોચન PRO</div>
-      <div class="brand-sub">NSE 218 F&O Live Scanner & Option Apex</div>
+      <div class="brand-sub">NSE F&O Live Scanner & Option Apex</div>
     </div>
     <div class="breadth-pill">
       <span class="dot-live"></span>
       <span id="liveTime">--:--:--</span>
       <span class="g-txt" id="advCount">▲ 0</span>
-      <span class="r-txt" id="decCount">▼ 0 (218 F&O)</span>
+      <span class="r-txt" id="decCount">▼ 0 (F&O)</span>
     </div>
     <div class="controls-right">
       <a id="upstoxLoginBtn" href="/auth/login" class="login-btn">🔑 Login Upstox</a>
@@ -60,6 +60,7 @@
         <div class="chart-toolbar" id="mainToolbar">
           <div class="tool-group">
             <button class="tool-btn active" onclick="setChartTool('mainIndexChart','cursor',this)">✛ Cursor</button>
+            <button class="tool-btn" onclick="setChartTool('mainIndexChart','brush',this)">🖌 Brush</button>
             <button class="tool-btn" onclick="setChartTool('mainIndexChart','trend',this)">📈 Trend</button>
             <button class="tool-btn" onclick="setChartTool('mainIndexChart','hline',this)">➖ H-Line</button>
             <button class="tool-btn" onclick="setChartTool('mainIndexChart','vline',this)">│ V-Line</button>
@@ -68,13 +69,14 @@
           </div>
           <span class="ohlc-readout" id="mainOhlcReadout">O: -- H: -- L: -- C: --</span>
         </div>
-        <canvas id="mainIndexChart" class="chart-box"></canvas>
-        <div style="font-size:11px;font-weight:700;color:var(--muted);">Net OI / Option Flow (ΔPE OI − ΔCE OI)</div>
-        <canvas id="mainOiBarChart" class="oi-bar-box"></canvas>
+        <div class="unified-chart-box" style="border:1px solid var(--border);border-radius:8px;overflow:hidden;">
+          <canvas id="mainIndexChart" class="chart-box" style="display:block;border:none;border-radius:0;"></canvas>
+          <canvas id="mainOiBarChart" class="oi-bar-box" style="display:block;border-top:1px dashed var(--border);border-radius:0;"></canvas>
+        </div>
       </section>
       <section id="sec-sectors" class="card span-6">
         <div class="card-header">
-          <span class="card-title">🏛️ Sectoral Scope (BP Score)</span>
+          <span class="card-title">🏛️ Sectoral Scope (Weighted Score)</span>
           <span class="badge badge-a">Click Sector</span>
         </div>
         <div id="sectorBars" class="sector-bars"></div>
@@ -82,12 +84,12 @@
       <section id="sec-drill" class="card span-6">
         <div class="card-header">
           <span class="card-title" id="drillSectorName">Sector Stocks</span>
-          <span class="badge badge-g">R-Factor & Fut OI</span>
+          <span class="badge badge-g">R-Factor Rank</span>
         </div>
         <div class="tbl-wrap">
           <table>
             <thead>
-              <tr><th>Symbol</th><th>LTP</th><th>Chg%</th><th>R-Fac</th><th>Fut OI</th></tr>
+              <tr><th>Dir</th><th>Symbol</th><th>R-Fac</th><th>Chg%</th><th>LTP</th></tr>
             </thead>
             <tbody id="sectorDrillBody"></tbody>
           </table>
@@ -101,7 +103,7 @@
         <div class="tbl-wrap">
           <table>
             <thead>
-              <tr><th>Stock</th><th>LTP</th><th>R-Fac</th><th>Chg%</th><th>Score</th></tr>
+              <tr><th>Dir</th><th>Stock</th><th>R-Fac</th><th>Chg%</th><th>LTP</th></tr>
             </thead>
             <tbody id="boostBody"></tbody>
           </table>
@@ -109,13 +111,13 @@
       </section>
       <section id="sec-beacon" class="card span-6">
         <div class="card-header">
-          <span class="card-title">🎯 Breakout Beacon (15m ORB & 1D–100D+)</span>
+          <span class="card-title">🎯 Breakout Beacon (ORB & 1D–100D+)</span>
           <span class="badge badge-a">1.5x+ R-Fac</span>
         </div>
         <div class="tbl-wrap">
           <table>
             <thead>
-              <tr><th>Setup</th><th>Signal</th><th>R-Fac</th><th>LTP</th><th>Chg%</th></tr>
+              <tr><th>Dir</th><th>Stock & Setup</th><th>R-Fac</th><th>Chg%</th><th>LTP</th></tr>
             </thead>
             <tbody id="beaconBody"></tbody>
           </table>
@@ -134,7 +136,7 @@
         <div class="tbl-wrap">
           <table>
             <thead>
-              <tr><th>Symbol</th><th>LTP</th><th>Chg%</th><th>Sector</th><th>Fut OI</th></tr>
+              <tr><th>Dir</th><th>Symbol</th><th>Chg%</th><th>LTP</th><th>Sector</th></tr>
             </thead>
             <tbody id="pulseBody"></tbody>
           </table>
@@ -155,6 +157,7 @@
       <div class="chart-toolbar" id="modalToolbar">
         <div class="tool-group">
           <button class="tool-btn active" onclick="setChartTool('stockModalChart','cursor',this)">✛ Cursor</button>
+          <button class="tool-btn" onclick="setChartTool('stockModalChart','brush',this)">🖌 Brush</button>
           <button class="tool-btn" onclick="setChartTool('stockModalChart','trend',this)">📈 Trend</button>
           <button class="tool-btn" onclick="setChartTool('stockModalChart','hline',this)">➖ H-Line</button>
           <button class="tool-btn" onclick="setChartTool('stockModalChart','vline',this)">│ V-Line</button>
