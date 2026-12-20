@@ -51,20 +51,23 @@ async def callback(code: str = ""):
         return JSONResponse({"error": "Login code મળ્યો નથી."}, status_code=400)
     token = await upstox_live.exchange_code_for_token(code)
     if token:
+        upstox_live.ACCESS_TOKEN = token
         engine.upstox_connected = True
         return RedirectResponse(url="/?login=success")
     return JSONResponse({"error": "Upstox Token મેળવવામાં ભૂલ આવી."}, status_code=400)
 
 @app.get("/api/auth/status")
 async def auth_status():
-    return JSONResponse({"connected": engine.upstox_connected or bool(upstox_live.ACCESS_TOKEN)})
+    is_logged_in = bool(upstox_live.ACCESS_TOKEN) or engine.upstox_connected
+    return JSONResponse({"connected": is_logged_in})
 
 async def market_loop():
     while True:
         live_ok = await upstox_live.sync_live_quotes(engine)
-        engine.upstox_connected = live_ok
-        if live_ok and manager.active:
-            await manager.broadcast(json.dumps(engine.build_snapshot()))
+        if live_ok:
+            engine.upstox_connected = True
+            if manager.active:
+                await manager.broadcast(json.dumps(engine.build_snapshot()))
         await asyncio.sleep(2.0 if live_ok else 3.0)
 
 async def keep_alive_loop():
