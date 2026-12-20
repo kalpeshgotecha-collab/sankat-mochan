@@ -71,7 +71,8 @@ async def sync_live_quotes(engine) -> bool:
                             if rk in k and tn in engine.indices:
                                 ix = engine.indices[tn]
                                 ix["ltp"], ix["open"], ix["high"], ix["low"] = lv, ov, float(oh.get("high") or lv), float(oh.get("low") or lv)
-                                if oh.get("close"): ix["prev_close"] = float(oh["close"])
+                                cl_p = float(oh.get("close") or 0)
+                                if cl_p > 0 and abs(cl_p - lv) > 0.01: ix["prev_close"] = cl_p
                                 live = True
             for i in range(0, len(syms), 80):
                 ks = ",".join(EQ_MAP.get(SYMBOL_ALIAS.get(s, s), "") for s in syms[i:i + 80] if EQ_MAP.get(SYMBOL_ALIAS.get(s, s), ""))
@@ -83,7 +84,8 @@ async def sync_live_quotes(engine) -> bool:
                         s, oh, ltp, ov = engine.stocks[sym], v.get("ohlc", {}), float(v.get("last_price") or 0), float(oh.get("open") or 0)
                         if ov > 0 and ltp > 0:
                             s["ltp"], s["open"], s["high"], s["low"], s["volume"] = ltp, ov, float(oh.get("high") or ltp), float(oh.get("low") or ltp), float(v.get("volume") or s.get("volume") or 0)
-                            if oh.get("close"): s["prev_close"] = float(oh["close"])
+                            cl_p = float(oh.get("close") or 0)
+                            if cl_p > 0 and abs(cl_p - ltp) > 0.01: s["prev_close"] = cl_p
                             if v.get("average_price"): s["vwap"] = float(v["average_price"])
                             live = True
             await sync_option_chains(cl, hdr, engine)
