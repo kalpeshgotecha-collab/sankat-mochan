@@ -227,7 +227,17 @@ function connectWebSocket() {
 window.addEventListener("DOMContentLoaded", () => {
   const saved = localStorage.getItem("sm_theme");
   if (saved) document.documentElement.setAttribute("data-theme", saved);
+  if (window.location.search.includes("login=success")) {
+    const btn = document.getElementById("upstoxLoginBtn");
+    if (btn) {
+      btn.textContent = "🟢 Upstox Live";
+      btn.className = "login-btn connected";
+    }
+    window.history.replaceState({}, document.title, "/");
+  }
   checkAuthStatus();
+  setInterval(checkAuthStatus, 5000);
   connectWebSocket();
 });
+
 
