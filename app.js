@@ -40,14 +40,16 @@ async function checkAuthStatus() {
 function switchTab(tab) {
   document.querySelectorAll(".nav-tab, .m-tab").forEach(b => b.classList.remove("active"));
   document.querySelectorAll(`[data-tab="${tab}"]`).forEach(b => b.classList.add("active"));
-  const map = {
-    all: ("sec-apex", "sec-sectors", "sec-drill", "sec-boost", "sec-beacon", "sec-pulse"),
-    apex: ("sec-apex",),
-    sectors: ("sec-sectors", "sec-drill"),
-    boost: ("sec-boost",),
-    beacon: ("sec-beacon",),
-    pulse: ("sec-pulse",)
+    const map = {
+    all: Array.of("sec-apex", "sec-sectors", "sec-drill", "sec-boost", "sec-beacon", "sec-pulse"),
+    apex: Array.of("sec-apex"),
+    sectors: Array.of("sec-sectors", "sec-drill"),
+    boost: Array.of("sec-boost"),
+    beacon: Array.of("sec-beacon"),
+    pulse: Array.of("sec-pulse")
   };
+
+  
   const showSet = new Set(map.hasOwnProperty(tab) ? map[tab] : map.all);
   Array.of("sec-apex", "sec-sectors", "sec-drill", "sec-boost", "sec-beacon", "sec-pulse").forEach(id => {
     const el = document.getElementById(id);
