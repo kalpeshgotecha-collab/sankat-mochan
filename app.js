@@ -32,13 +32,8 @@ async function checkAuthStatus() {
     const data = await res.json();
     const btn = document.getElementById("upstoxLoginBtn");
     if (!btn) return;
-    if (data.connected) {
-      btn.textContent = "🟢 Upstox Live";
-      btn.className = "login-btn connected";
-    } else {
-      btn.textContent = "🔑 Login Upstox";
-      btn.className = "login-btn";
-    }
+    btn.textContent = data.connected ? "🟢 Upstox Live" : "🔑 Login Upstox";
+    btn.className = data.connected ? "login-btn connected" : "login-btn";
   } catch (e) {}
 }
 
@@ -46,15 +41,15 @@ function switchTab(tab) {
   document.querySelectorAll(".nav-tab, .m-tab").forEach(b => b.classList.remove("active"));
   document.querySelectorAll(`[data-tab="${tab}"]`).forEach(b => b.classList.add("active"));
   const map = {
-    all: ["sec-apex", "sec-sectors", "sec-drill", "sec-boost", "sec-beacon", "sec-pulse"],
-    apex: ["sec-apex"],
-    sectors: ["sec-sectors", "sec-drill"],
-    boost: ["sec-boost"],
-    beacon: ["sec-beacon"],
-    pulse: ["sec-pulse"]
+    all: ("sec-apex", "sec-sectors", "sec-drill", "sec-boost", "sec-beacon", "sec-pulse"),
+    apex: ("sec-apex",),
+    sectors: ("sec-sectors", "sec-drill"),
+    boost: ("sec-boost",),
+    beacon: ("sec-beacon",),
+    pulse: ("sec-pulse",)
   };
-  const showSet = new Set(map[tab] || map.all);
-  ["sec-apex", "sec-sectors", "sec-drill", "sec-boost", "sec-beacon", "sec-pulse"].forEach(id => {
+  const showSet = new Set(map.hasOwnProperty(tab) ? map[tab] : map.all);
+  Array.of("sec-apex", "sec-sectors", "sec-drill", "sec-boost", "sec-beacon", "sec-pulse").forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = showSet.has(id) ? "" : "none";
   });
@@ -78,10 +73,6 @@ function setIndexTf(tf, btn) {
   document.querySelectorAll("#idxTfTabs .sub-btn").forEach(b => b.classList.remove("active"));
   if (btn) btn.classList.add("active");
   if (latestData) renderApex(latestData);
-}
-
-function sortByRFactor(arr) {
-  return [...(arr || [])].sort((a, b) => (b.r_factor || 0) - (a.r_factor || 0));
 }
 
 function renderAll() {
@@ -108,7 +99,7 @@ function renderAll() {
 }
 
 function renderApex(d) {
-  const idx = d.indices[selectedIndex] || Object.values(d.indices)[0];
+  const idx = d.indices[selectedIndex] || Object.values(d.indices).at(0);
   if (!idx) return;
   document.getElementById("pcrVal").textContent = idx.pcr.toFixed(2);
   document.getElementById("pcrLbl").textContent = idx.pcr_label;
@@ -121,7 +112,8 @@ function renderApex(d) {
   document.getElementById("chartIdxTitle").textContent = `${idx.name} (${selectedTf.toUpperCase()}) • VWAP: ${idx.vwap}`;
   const candles = selectedTf === "5m" ? idx.candles_5m : idx.candles_3m;
   window.SankatCharts.drawCandleChart("mainIndexChart", candles);
-  window.SankatCharts.drawOiBars("mainOiBarChart", candles);
+  const oiSource = (idx.oi_bars && idx.oi_bars.length) ? idx.oi_bars : candles;
+  window.SankatCharts.drawOiBars("mainOiBarChart", oiSource);
 }
 
 function renderSectors(d) {
@@ -134,7 +126,7 @@ function renderSectors(d) {
       <span class="${isPos ? "g-txt" : "r-txt"}" style="text-align:right;">${isPos ? "+" : ""}${s.score}</span>
     </div>`;
   }).join("");
-  if (!selectedSector && d.v_slope_sectors.length) selectedSector = d.v_slope_sectors[0].sector;
+  if (!selectedSector && d.v_slope_sectors.length) selectedSector = d.v_slope_sectors.at(0).sector;
   if (selectedSector) showSectorDrill(selectedSector);
 }
 
@@ -142,7 +134,7 @@ function showSectorDrill(secName) {
   selectedSector = secName;
   if (!latestData) return;
   document.getElementById("drillSectorName").textContent = `${secName} Stocks`;
-  const list = sortByRFactor(latestData.sector_drilldown[secName]);
+  const list = latestData.sector_drilldown[secName] || Array.of();
   document.getElementById("sectorDrillBody").innerHTML = list.map(st => {
     const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
@@ -154,37 +146,46 @@ function showSectorDrill(secName) {
 }
 
 function renderBoost(d) {
-  const list = sortByRFactor(d.boost).slice(0, 15);
+  const list = d.boost || Array.of();
   document.getElementById("boostBody").innerHTML = list.map(st => {
-    const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
+    const isUp = st.side === "UP" || st.chg_pct >= 0;
+    const cls = isUp ? "g-txt" : "r-txt";
+    const arrow = isUp ? "▲" : "▼";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
       <td><strong>${st.symbol}</strong><br><span style="font-size:10px;color:var(--muted)">${st.sector}</span></td>
-      <td>${st.ltp}</td><td class="${cls}">${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</td>
-      <td><span class="badge badge-a">${st.r_factor}x</span></td><td>${st.boost_score}</td>
+      <td>${st.ltp}</td>
+      <td><span class="badge ${isUp ? "badge-g" : "badge-r"}">${arrow} ${st.r_factor}x</span></td>
+      <td class="${cls}">${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</td>
+      <td>${st.boost_score}</td>
     </tr>`;
   }).join("");
 }
 
 function renderBeacon(d) {
-  const list = sortByRFactor(d.beacon).slice(0, 15);
+  const list = d.beacon || Array.of();
   document.getElementById("beaconBody").innerHTML = list.map(st => {
     const isBull = st.bo_type === "BULLISH BREAKOUT";
     const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
       <td><strong>${st.symbol}</strong><br><span style="font-size:10px;color:var(--muted)">${st.bo_desc}</span></td>
-      <td><span class="badge ${isBull ? "badge-g" : "badge-r"}">${isBull ? "BREAKOUT" : "BREAKDOWN"}</span></td>
-      <td>${st.ltp}</td><td class="${cls}">${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</td><td>${st.r_factor}x</td>
+      <td><span class="badge ${isBull ? "badge-g" : "badge-r"}">${isBull ? "▲ BREAKOUT" : "▼ BREAKDOWN"}</span></td>
+      <td><strong>${st.r_factor}x</strong></td>
+      <td>${st.ltp}</td>
+      <td class="${cls}">${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</td>
     </tr>`;
   }).join("");
 }
 
 function renderPulseLists(d) {
-  const list = sortByRFactor(d.pulse[pulseSubTab]).slice(0, 15);
+  const list = d.pulse[pulseSubTab] || Array.of();
   document.getElementById("pulseBody").innerHTML = list.map(st => {
     const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
-      <td><strong>${st.symbol}</strong></td><td>${st.sector}</td><td>${st.ltp}</td>
-      <td class="${cls}">${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</td><td>${st.r_factor}x</td>
+      <td><strong>${st.symbol}</strong></td>
+      <td>${st.ltp}</td>
+      <td class="${cls}"><strong>${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</strong></td>
+      <td>${st.sector}</td>
+      <td>${st.fut_oi_chg > 0 ? "+" : ""}${st.fut_oi_chg}%</td>
     </tr>`;
   }).join("");
 }
