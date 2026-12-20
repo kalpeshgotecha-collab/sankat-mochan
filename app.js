@@ -112,16 +112,15 @@ function renderApex(d) {
   document.getElementById("chartIdxTitle").textContent = `${idx.name} (${selectedTf.toUpperCase()}) • VWAP: ${idx.vwap}`;
   const candles = selectedTf === "5m" ? idx.candles_5m : idx.candles_3m;
   window.SankatCharts.drawCandleChart("mainIndexChart", candles);
-  const oiSource = (idx.oi_bars && idx.oi_bars.length) ? idx.oi_bars : candles;
-  window.SankatCharts.drawOiBars("mainOiBarChart", oiSource);
+  window.SankatCharts.drawOiBars("mainOiBarChart", candles);
 }
 
 function renderSectors(d) {
   document.getElementById("sectorBars").innerHTML = d.v_slope_sectors.map(s => {
     const isPos = s.score >= 0;
-    const pct = Math.min(100, Math.abs(s.score));
+    const pct = Math.min(100, Math.abs(s.score) * 8);
     return `<div class="sec-row" onclick="showSectorDrill('${s.sector}')">
-      <span>${s.sector}</span>
+      <span>${s.sector} (${s.stock_count})</span>
       <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${isPos ? "var(--green)" : "var(--red)"};"></div></div>
       <span class="${isPos ? "g-txt" : "r-txt"}" style="text-align:right;">${isPos ? "+" : ""}${s.score}</span>
     </div>`;
@@ -136,11 +135,14 @@ function showSectorDrill(secName) {
   document.getElementById("drillSectorName").textContent = `${secName} Stocks`;
   const list = latestData.sector_drilldown[secName] || Array.of();
   document.getElementById("sectorDrillBody").innerHTML = list.map(st => {
-    const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
+    const isUp = st.chg_pct >= 0;
+    const cls = isUp ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
-      <td><strong>${st.symbol}</strong></td><td>${st.ltp}</td>
+      <td class="${cls}"><strong>${isUp ? "▲" : "▼"}</strong></td>
+      <td><strong>${st.symbol}</strong></td>
+      <td><strong>${st.r_factor}x</strong></td>
       <td class="${cls}">${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</td>
-      <td>${st.r_factor}x</td><td>${st.fut_oi_chg > 0 ? "+" : ""}${st.fut_oi_chg}%</td>
+      <td>${st.ltp}</td>
     </tr>`;
   }).join("");
 }
@@ -150,13 +152,12 @@ function renderBoost(d) {
   document.getElementById("boostBody").innerHTML = list.map(st => {
     const isUp = st.side === "UP" || st.chg_pct >= 0;
     const cls = isUp ? "g-txt" : "r-txt";
-    const arrow = isUp ? "▲" : "▼";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
+      <td class="${cls}"><strong>${isUp ? "▲" : "▼"}</strong></td>
       <td><strong>${st.symbol}</strong><br><span style="font-size:10px;color:var(--muted)">${st.sector}</span></td>
+      <td><span class="badge ${isUp ? "badge-g" : "badge-r"}">${st.r_factor}x</span></td>
+      <td class="${cls}"><strong>${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</strong></td>
       <td>${st.ltp}</td>
-      <td><span class="badge ${isUp ? "badge-g" : "badge-r"}">${arrow} ${st.r_factor}x</span></td>
-      <td class="${cls}">${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</td>
-      <td>${st.boost_score}</td>
     </tr>`;
   }).join("");
 }
@@ -165,13 +166,13 @@ function renderBeacon(d) {
   const list = d.beacon || Array.of();
   document.getElementById("beaconBody").innerHTML = list.map(st => {
     const isBull = st.bo_type === "BULLISH BREAKOUT";
-    const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
+    const cls = isBull ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
-      <td><strong>${st.symbol}</strong><br><span style="font-size:10px;color:var(--muted)">${st.bo_desc}</span></td>
-      <td><span class="badge ${isBull ? "badge-g" : "badge-r"}">${isBull ? "▲ BREAKOUT" : "▼ BREAKDOWN"}</span></td>
+      <td class="${cls}"><strong>${isBull ? "▲" : "▼"}</strong></td>
+      <td><strong>${st.symbol}</strong><br><span class="badge ${isBull ? "badge-g" : "badge-r"}" style="font-size:9px;">${st.bo_desc}</span></td>
       <td><strong>${st.r_factor}x</strong></td>
+      <td class="${cls}"><strong>${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</strong></td>
       <td>${st.ltp}</td>
-      <td class="${cls}">${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</td>
     </tr>`;
   }).join("");
 }
@@ -179,13 +180,14 @@ function renderBeacon(d) {
 function renderPulseLists(d) {
   const list = d.pulse[pulseSubTab] || Array.of();
   document.getElementById("pulseBody").innerHTML = list.map(st => {
-    const cls = st.chg_pct >= 0 ? "g-txt" : "r-txt";
+    const isUp = st.chg_pct >= 0;
+    const cls = isUp ? "g-txt" : "r-txt";
     return `<tr class="clickable" onclick="openStockModal('${st.symbol}')">
+      <td class="${cls}"><strong>${isUp ? "▲" : "▼"}</strong></td>
       <td><strong>${st.symbol}</strong></td>
-      <td>${st.ltp}</td>
       <td class="${cls}"><strong>${st.chg_pct > 0 ? "+" : ""}${st.chg_pct}%</strong></td>
-      <td>${st.sector}</td>
-      <td>${st.fut_oi_chg > 0 ? "+" : ""}${st.fut_oi_chg}%</td>
+      <td>${st.ltp}</td>
+      <td style="font-size:11px;color:var(--muted)">${st.sector}</td>
     </tr>`;
   }).join("");
 }
@@ -228,3 +230,4 @@ window.addEventListener("DOMContentLoaded", () => {
   checkAuthStatus();
   connectWebSocket();
 });
+
