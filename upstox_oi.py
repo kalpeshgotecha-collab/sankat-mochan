@@ -41,18 +41,21 @@ async def sync_option_chains(cl, hdr, engine):
             r = await cl.get(f"{BASE_API}/option/chain?instrument_key={pair[0]}&expiry_date={exp}", headers=hdr)
             rows = r.json().get("data", ()) if r.status_code == 200 else ()
             spot = idx.get("ltp") or idx.get("prev_close") or 0
-            d_pe, d_ce, bars = 0, 0, list()
+            tot_pe, tot_ce, d_pe, d_ce, bars = 0, 0, 0, 0, list()
             for row in rows:
                 sp = float(row.get("strike_price") or 0)
-                if spot > 0 and abs(sp - spot) / spot > 0.025: continue
                 co = row.get("call_options", {}).get("market_data", {})
                 po = row.get("put_options", {}).get("market_data", {})
-                dc = int((co.get("oi") or 0) - (co.get("prev_oi") or 0))
-                dp = int((po.get("oi") or 0) - (po.get("prev_oi") or 0))
+                coi, poi = int(co.get("oi") or 0), int(po.get("oi") or 0)
+                tot_ce += coi; tot_pe += poi
+                if spot > 0 and abs(sp - spot) / spot > 0.035: continue
+                dc = coi - int(co.get("prev_oi") or 0)
+                dp = poi - int(po.get("prev_oi") or 0)
                 d_ce += dc; d_pe += dp
                 bars.append({"strike": int(sp), "net_oi": dp - dc, "ce_chg": dc, "pe_chg": dp})
             if rows:
-                idx["delta_pe_oi"], idx["delta_ce_oi"], idx["oi_bars"] = d_pe, d_ce, sorted(bars, key=lambda x: x["strike"])
+                idx["pcr"] = round(tot_pe / max(tot_ce, 1), 2) if tot_ce > 0 else 1.0
+                idx["delta_pe_oi"], idx["delta_ce_oi"], idx["oi_bars"] = d_pe, d_ce, sorted(bars, key=lambda x: x.get("strike", 0))
         except Exception: continue
 
 async def sync_future_oi(cl, hdr, engine):
