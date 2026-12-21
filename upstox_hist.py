@@ -5,7 +5,7 @@ from upstox_oi import EQ_MAP, load_instruments
 
 IST = timezone(timedelta(hours=5, minutes=30))
 BASE_API = "https://" + "api." + "upstox" + ".com/v2"
-HIST_SYNCED_DATE, LAST_INTRADAY_SYNC, SYNCING = "", 0.0, False
+HIST_SYNCED_DATE, CANDLE_CACHE, LAST_INTRADAY_SYNC, SYNCING = "", {}, 0.0, False
 INDEX_KEYS = {"NIFTY 50": "NSE_INDEX%7CNifty%2050", "BANK NIFTY": "NSE_INDEX%7CNifty%20Bank", "FINNIFTY": "NSE_INDEX%7CNifty%20Fin%20Service", "SENSEX": "BSE_INDEX%7CSENSEX"}
 
 def _at(seq, i, d=0.0):
@@ -13,8 +13,8 @@ def _at(seq, i, d=0.0):
     except Exception: return d
 
 def reset_hist_cache():
-    global HIST_SYNCED_DATE, LAST_INTRADAY_SYNC
-    HIST_SYNCED_DATE, LAST_INTRADAY_SYNC = "", 0.0
+    global HIST_SYNCED_DATE, CANDLE_CACHE, LAST_INTRADAY_SYNC
+    HIST_SYNCED_DATE, CANDLE_CACHE, LAST_INTRADAY_SYNC = "", {}, 0.0
 
 def _agg(c1m, tf):
     if not c1m: return ()
