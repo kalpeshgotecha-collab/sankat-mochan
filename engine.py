@@ -37,22 +37,24 @@ class MarketEngine:
     def build_snapshot(self) -> Dict[str, Any]:
         adv, dec, all_s, boost_l, beac_l = 0, 0, list(), list(), list()
         n50, ratio = self.indices.get("NIFTY 50", {}), _elapsed_ratio()
-        n_op = float(n50.get("open") or n50.get("prev_close") or 1.0)
-        n_chg = float(n50.get("chg_pct") or (((n50.get("ltp", 0) - n_op) / max(n_op, 1.0)) * 100.0))
+        n_chg = float(n50.get("chg_pct") or (((n50.get("ltp", 0) - n50.get("prev_close", 1)) / max(n50.get("prev_close", 1), 1.0)) * 100.0))
         for sym, s in self.stocks.items():
             ltp, op, hi, lo = float(s.get("ltp") or 0), float(s.get("open") or 0), float(s.get("high") or 0), float(s.get("low") or 0)
             if ltp <= 0 or op <= 0: continue
-            vw = max(float(s.get("vwap") or ltp), 0.01)
-            chg = ((ltp - op) / op) * 100.0
-            ochg, vdom = chg, ((ltp - vw) / vw) * 100.0
+            pc, vw = float(s.get("prev_close") or 0), max(float(s.get("vwap") or ltp), 0.01)
+            valid_op = op > 0 and (abs(ltp - op) / op) <= 0.20
+            base = op if valid_op else pc
+            chg = float(s.get("chg_pct") or 0) if base <= 0 else ((ltp - base) / base) * 100.0
+            ochg = ((ltp - op) / op) * 100.0 if valid_op else chg
+            vdom = ((ltp - vw) / vw) * 100.0
             if chg > 0: adv += 1
             elif chg < 0: dec += 1
             rf = _calc_rfac(s, ratio)
             s["r_factor"] = rf
-            d = 1 if chg >= 0 else -1
+            d = 1 if (ochg > 0 or (ochg == 0 and chg >= 0)) else -1
             rng = max(hi - lo, 0.05)
             prox = ((ltp - lo) / rng) if d == 1 else ((hi - ltp) / rng)
-            bp = round(((min(rf, 4.0) / 4.0) * 35 + (min(abs(ochg), 4.0) / 4.0) * 25 + (min(abs(vdom), 2.0) / 2.0) * 15 + (min(abs(s.get("fut_oi_chg", 0)), 10.0) / 10.0) * 15 + (min(abs(chg - n_chg), 3.0) / 3.0) * 10) * d, 1)
+            bp = round(((min(rf, 4.0) / 4.0) * 35 + (min(abs(ochg if ochg != 0 else chg), 4.0) / 4.0) * 25 + (min(abs(vdom), 2.0) / 2.0) * 15 + (min(abs(s.get("fut_oi_chg", 0)), 10.0) / 10.0) * 15 + (min(abs(chg - n_chg), 3.0) / 3.0) * 10) * d, 1)
             b_hi, b_lo = _streak(s.get("hist_highs", ()), ltp, True), _streak(s.get("hist_lows", ()), ltp, False)
             oh, ol = float(s.get("orb_high") or 0), float(s.get("orb_low") or 0)
             orb_u, orb_d = (oh > 0 and ltp >= oh * 1.0015), (ol > 0 and ltp <= ol * 0.9985)
@@ -63,9 +65,7 @@ class MarketEngine:
             elif rf >= 1.5 and (b_lo >= 1 or orb_d):
                 bo_t, b_days = "BEARISH BREAKDOWN", b_lo
                 bo_d = ("100D+ Breakdown" if b_lo >= 100 else (f"{b_lo}D Breakdown" if b_lo >= 1 else "15m ORB Low")) + (" + 15m ORB" if b_lo >= 1 and orb_d else "")
-            is_ol = (abs(op - lo) / op <= 0.0015) and (ltp > op)
-            is_oh = (abs(hi - op) / op <= 0.0015) and (ltp < op)
-            row = {"symbol": sym, "sector": s.get("sector", ""), "arrow": "▲" if d == 1 else "▼", "side": "UP" if d == 1 else "DOWN", "r_factor": rf, "chg_pct": round(chg, 2), "ltp": round(ltp, 2), "vwap": round(vw, 2), "fut_oi_chg": s.get("fut_oi_chg", 0.0), "bp_score": bp, "bo_type": bo_t, "bo_desc": bo_d, "broken_days": b_days, "is_open_low": is_ol, "is_open_high": is_oh}
+            row = {"symbol": sym, "sector": s.get("sector", ""), "arrow": "▲" if d == 1 else "▼", "side": "UP" if d == 1 else "DOWN", "r_factor": rf, "chg_pct": round(chg, 2), "ltp": round(ltp, 2), "vwap": round(vw, 2), "fut_oi_chg": s.get("fut_oi_chg", 0.0), "bp_score": bp, "bo_type": bo_t, "bo_desc": bo_d, "broken_days": b_days, "is_open_low": abs(op - lo) / op * 100.0 <= 0.25, "is_open_high": abs(hi - op) / op * 100.0 <= 0.25}
             all_s.append(row)
             if rf >= 1.5 and prox >= 0.75 and ((d == 1 and ltp >= op and ltp >= vw) or (d == -1 and ltp <= op and ltp <= vw)): boost_l.append(row)
             if bo_t: beac_l.append(row)
@@ -77,8 +77,8 @@ class MarketEngine:
             sec_sum.append({"sector": sec, "score": round(w_sc, 2), "stock_count": len(items)})
         idx_out = {}
         for name, idx in self.indices.items():
-            iop, il = float(idx.get("open") or idx.get("prev_close") or 0), float(idx.get("ltp") or 0)
-            ichg = float(idx.get("chg_pct") or 0) if iop <= 0 else ((il - iop) / iop) * 100.0
+            ip, il = float(idx.get("prev_close") or 0), float(idx.get("ltp") or 0)
+            ichg = float(idx.get("chg_pct") or 0) if ip <= 0 else ((il - ip) / ip) * 100.0
             raw_pcr = float(idx.get("pcr") or 0)
             if raw_pcr <= 0:
                 pe, ce = float(idx.get("delta_pe_oi") or 0), float(idx.get("delta_ce_oi") or 0)
