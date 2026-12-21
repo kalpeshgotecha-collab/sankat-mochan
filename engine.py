@@ -27,7 +27,6 @@ def _streak(levels, price: float, is_up: bool) -> int:
         elif not is_up and price <= lv * 0.9975: cnt += 1
         else: break
     return cnt
-
 class MarketEngine:
     def __init__(self):
         self.stocks, self.indices = init_market_state()
@@ -62,7 +61,7 @@ class MarketEngine:
             elif rf >= 1.5 and (b_lo >= 1 or orb_d):
                 bo_t, b_days = "BEARISH BREAKDOWN", b_lo
                 bo_d = ("100D+ Breakdown" if b_lo >= 100 else (f"{b_lo}D Breakdown" if b_lo >= 1 else "15m ORB Low")) + (" + 15m ORB" if b_lo >= 1 and orb_d else "")
-            row = {"symbol": sym, "sector": s.get("sector", ""), "arrow": "▲" if d == 1 else "▼", "side": "UP" if d == 1 else "DOWN", "r_factor": rf, "chg_pct": round(chg, 2), "ltp": round(ltp, 2), "vwap": round(vw, 2), "fut_oi_chg": s.get("fut_oi_chg", 0.0), "bp_score": bp, "bo_type": bo_t, "bo_desc": bo_d, "broken_days": b_days, "is_open_low": abs(op - lo) / op * 100.0 <= 0.05, "is_open_high": abs(hi - op) / op * 100.0 <= 0.05}
+            row = {"symbol": sym, "sector": s.get("sector", ""), "arrow": "▲" if d == 1 else "▼", "side": "UP" if d == 1 else "DOWN", "r_factor": rf, "chg_pct": round(chg, 2), "ltp": round(ltp, 2), "vwap": round(vw, 2), "fut_oi_chg": s.get("fut_oi_chg", 0.0), "bp_score": bp, "bo_type": bo_t, "bo_desc": bo_d, "broken_days": b_days, "is_open_low": abs(op - lo) / op * 100.0 <= 0.25, "is_open_high": abs(hi - op) / op * 100.0 <= 0.25}
             all_s.append(row)
             if rf >= 1.5 and prox >= 0.75 and ((d == 1 and ltp >= op and ltp >= vw) or (d == -1 and ltp <= op and ltp <= vw)): boost_l.append(row)
             if bo_t: beac_l.append(row)
