@@ -10,17 +10,18 @@ UPSTOX_API_SECRET = os.getenv("UPSTOX_API_SECRET", "").strip()
 UPSTOX_REDIRECT_URI = os.getenv("UPSTOX_REDIRECT_URI", "").strip()
 ACCESS_TOKEN = os.getenv("UPSTOX_ACCESS_TOKEN", "").strip()
 BASE_API = "https://" + "api." + "upstox" + ".com/v2"
+INITIAL_QUOTE_DONE = False
 
 def get_login_url() -> str:
     return f"{BASE_API}/login/authorization/dialog?response_type=code&client_id={UPSTOX_API_KEY}&redirect_uri={UPSTOX_REDIRECT_URI}"
 
 async def exchange_code_for_token(code: str) -> str:
-    global ACCESS_TOKEN
+    global ACCESS_TOKEN, INITIAL_QUOTE_DONE
     payload = {"code": code, "client_id": UPSTOX_API_KEY, "client_secret": UPSTOX_API_SECRET, "redirect_uri": UPSTOX_REDIRECT_URI, "grant_type": "authorization_code"}
     async with httpx.AsyncClient(timeout=15.0) as client:
         resp = await client.post(f"{BASE_API}/login/authorization/token", data=payload, headers={"accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"})
         if resp.status_code == 200:
-            ACCESS_TOKEN = resp.json().get("access_token", "")
+            ACCESS_TOKEN, INITIAL_QUOTE_DONE = resp.json().get("access_token", ""), False
             reset_hist_cache()
             return ACCESS_TOKEN
     return ""
@@ -53,11 +54,18 @@ async def sync_stock_candles(engine, sym: str):
     except Exception: pass
 
 async def sync_live_quotes(engine) -> bool:
+    global INITIAL_QUOTE_DONE
     if not ACCESS_TOKEN: return False
     hdr = {"Authorization": f"Bearer {ACCESS_TOKEN}", "Accept": "application/json"}
     await sync_last_trading_day(engine, hdr)
+    now = datetime.now(IST)
+    m_now = now.hour * 60 + now.minute
+    is_mkt = (now.weekday() < 5) and (555 <= m_now <= 930)
+    if not is_mkt and INITIAL_QUOTE_DONE:
+        return True
     syms, live = tuple(engine.stocks.keys()), False
     rev = {EQ_MAP.get(SYMBOL_ALIAS.get(s, s), ""): s for s in syms}
+    rev_sym = {SYMBOL_ALIAS.get(s, s): s for s in syms}
     try:
         async with httpx.AsyncClient(timeout=10.0) as cl:
             ik = "NSE_INDEX|Nifty 50,NSE_INDEX|Nifty Bank,NSE_INDEX|Nifty Fin Service,BSE_INDEX|SENSEX"
@@ -78,8 +86,8 @@ async def sync_live_quotes(engine) -> bool:
                 ks = ",".join(EQ_MAP.get(SYMBOL_ALIAS.get(s, s), "") for s in syms[i:i + 80] if EQ_MAP.get(SYMBOL_ALIAS.get(s, s), ""))
                 rp = await cl.get(f"{BASE_API}/market-quote/quotes?instrument_key={ks}", headers=hdr)
                 if rp.status_code != 200: continue
-                for v in rp.json().get("data", {}).values():
-                    sym = rev.get(v.get("instrument_token", ""), "")
+                for k, v in rp.json().get("data", {}).items():
+                    sym = rev.get(v.get("instrument_token", ""), "") or rev_sym.get(k.split(":")[-1], "")
                     if sym in engine.stocks:
                         s, oh, ltp, ov = engine.stocks[sym], v.get("ohlc", {}), float(v.get("last_price") or 0), float(oh.get("open") or 0)
                         if ov > 0 and ltp > 0:
@@ -90,8 +98,8 @@ async def sync_live_quotes(engine) -> bool:
                             live = True
             await sync_option_chains(cl, hdr, engine)
             await sync_future_oi(cl, hdr, engine)
+        if live: INITIAL_QUOTE_DONE = True
         ld = engine.indices.get("NIFTY 50", {}).get("last_date", "")
-        engine.last_update_str = datetime.now(IST).strftime("%H:%M:%S") if live else (f"Closed ({ld})" if ld else "Market Closed")
+        engine.last_update_str = now.strftime("%H:%M:%S") if is_mkt else (f"Closed ({ld})" if ld else "Market Closed")
         return True
     except Exception: return False
-
