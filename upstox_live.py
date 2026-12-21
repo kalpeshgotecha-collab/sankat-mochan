@@ -73,13 +73,15 @@ async def sync_live_quotes(engine) -> bool:
             if ri.status_code == 200:
                 mp = {"Nifty 50": "NIFTY 50", "Nifty Bank": "BANK NIFTY", "Nifty Fin Service": "FINNIFTY", "SENSEX": "SENSEX"}
                 for k, v in ri.json().get("data", {}).items():
-                    oh, ov, lv = v.get("ohlc", {}), float(v.get("ohlc", {}).get("open") or 0), float(v.get("last_price") or 0)
-                    if ov > 0 and lv > 0:
+                    oh, lv = v.get("ohlc") or {}, float(v.get("last_price") or 0)
+                    ov = float(oh.get("open") or 0)
+                    if lv > 0:
                         for rk, tn in mp.items():
                             if rk in k and tn in engine.indices:
                                 ix = engine.indices[tn]
-                                ix["ltp"], ix["open"], ix["high"], ix["low"] = lv, ov, float(oh.get("high") or lv), float(oh.get("low") or lv)
-                                cl_p = float(v.get("prev_close") or v.get("cp") or 0)
+                                ix["ltp"] = lv
+                                if ov > 0: ix["open"], ix["high"], ix["low"] = ov, float(oh.get("high") or lv), float(oh.get("low") or lv)
+                                cl_p = float(v.get("prev_close") or v.get("cp") or (lv - float(v.get("net_change") or 0)) or 0)
                                 if cl_p > 0: ix["prev_close"] = cl_p
                                 live = True
             for i in range(0, len(syms), 80):
@@ -89,10 +91,15 @@ async def sync_live_quotes(engine) -> bool:
                 for k, v in rp.json().get("data", {}).items():
                     sym = rev.get(v.get("instrument_token", ""), "") or rev_sym.get(k.split(":")[-1], "")
                     if sym in engine.stocks:
-                        s, oh, ltp, ov = engine.stocks[sym], v.get("ohlc", {}), float(v.get("last_price") or 0), float(oh.get("open") or 0)
-                        if ov > 0 and ltp > 0:
-                            s["ltp"], s["open"], s["high"], s["low"], s["volume"] = ltp, ov, float(oh.get("high") or ltp), float(oh.get("low") or ltp), float(v.get("volume") or s.get("volume") or 0)
-                            cl_p = float(v.get("prev_close") or v.get("cp") or 0)
+                        s, oh, ltp = engine.stocks[sym], v.get("ohlc") or {}, float(v.get("last_price") or 0)
+                        ov = float(oh.get("open") or 0)
+                        if ltp > 0:
+                            nc = float(v.get("net_change") or 0)
+                            cl_p = float(v.get("prev_close") or v.get("cp") or (ltp - nc if nc != 0 else 0) or 0)
+                            s["ltp"], s["volume"] = ltp, float(v.get("volume") or s.get("volume") or 0)
+                            s["open"] = ov if ov > 0 else (cl_p if cl_p > 0 else ltp)
+                            s["high"] = float(oh.get("high") or ltp)
+                            s["low"] = float(oh.get("low") or ltp)
                             if cl_p > 0: s["prev_close"] = cl_p
                             if v.get("average_price"): s["vwap"] = float(v["average_price"])
                             live = True
